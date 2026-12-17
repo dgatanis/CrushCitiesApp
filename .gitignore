@@ -66,3 +66,4 @@ nunit-*.xml
 *.sln.docstates
 
 **/wwwroot/appsettings.*.json
+/Database/*
