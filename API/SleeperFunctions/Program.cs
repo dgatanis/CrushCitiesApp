@@ -19,6 +19,7 @@ builder.Services.AddHttpClient("SleeperClient", client =>
 
 builder.Services.AddScoped<ICacheService, CacheService>();
 builder.Services.AddScoped<IPlayerService, PlayerService>();
+builder.Services.AddScoped<PlayerSyncService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ITransactionService, TransactionService>();
 builder.Services.AddScoped<IRosterService, RosterService>();
@@ -29,4 +30,3 @@ builder.Services.AddScoped<IDraftService, DraftService>();
 
 
 builder.Build().Run();
-
