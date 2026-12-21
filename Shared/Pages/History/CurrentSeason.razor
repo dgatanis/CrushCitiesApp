@@ -3,10 +3,9 @@
 @using Shared.Models
 @using Shared.Services
 @inject ILogger<CurrentSeason> ILogger
-@inject LeagueData LeagueData
-@inject RosterData RosterData
-@inject UserData UserData
-@inject IStatsData StatsData
+@inject IStatsFunctionsAPI StatsFunctionsAPI
+@inject ILeaguesFunctionsAPI LeaguesFunctionsAPI
+@inject DataLookups DataLookups
 
 
 <PageTitle>Current Season | @Brand</PageTitle>
@@ -22,6 +21,10 @@
     <div class="d-flex justify-content-center">
         <Spinner Type="SpinnerType.Dots" Class="me-3" Color="SpinnerColor.Primary" Size="SpinnerSize.Large" />
     </div>
+}
+else if (!string.IsNullOrWhiteSpace(_loadError))
+{
+    <div class="alert alert-danger" role="alert">@_loadError</div>
 }
 else
 {
@@ -48,11 +51,7 @@ else
                                 <td class="rank-col" style="--rank-pct:@rankPctCss">@row.Rank</td>
                                 <td>
                                     <div class="team-cell align-items-center">
-                                    <img class="owner-avatar" src=@(UserData.OwnerAvatarByUserId.TryGetValue(
-                                                                    RosterData.UserIdByRosterId.TryGetValue(
-                                                                        row.RosterId.ToString(), out var userId) ? userId : "" , out var name) 
-                                                                        ? name 
-                                                                        : $"Roster {row.RosterId}")>
+                                    <img class="owner-avatar" src="@DataLookups.GetOwnerAvatar(DataLookups.GetOwnerId(row.RosterId))">
                                         <div class="team-name">@row.TeamName</div>
                                         <div class="team-meta">
                                             <span class="meta-label">Record</span>
@@ -98,7 +97,10 @@ else
     private string? AppBrand { get; set; }
     private string Brand => string.IsNullOrWhiteSpace(AppBrand) ? "FFL" : AppBrand;
     private bool _isLoading = true;
+    private string? _loadError;
     private Dictionary<string, SeasonRecord> _recordsBySeason = new Dictionary<string, SeasonRecord>();
+    private List<LeagueModel> _leagues = [];
+    private NFLStateModel? _nflState;
     private IReadOnlyDictionary<string, Dictionary<int, int>> _highScoringWeeksByRosterId = new Dictionary<string, Dictionary<int, int>>();
     private readonly List<SeasonRow> _currentSeasonRows = new();
     private readonly List<HighScoringRow> _highScoringRows = new();
@@ -119,16 +121,21 @@ else
     {
         try
         {
-            await RosterData.EnsureLoadedAsync();
-            await LeagueData.EnsureLoadedAsync();
-            await LoadStatsDataAsync(); 
+            await Task.Yield();
+            await DataLookups.LoadTeamsAsync();
+            var leaguesTask = LeaguesFunctionsAPI.GetLeaguesAsync();
+            var nflStateTask = LeaguesFunctionsAPI.GetNFLStateAsync();
+            await Task.WhenAll(leaguesTask, nflStateTask);
+            _leagues = await leaguesTask;
+            _nflState = await nflStateTask;
+            await LoadSeasonStatsAsync();
             BuildCurrentSeasonRows();
             BuildHighScoringRows();
         }
         catch (Exception ex)        
         {
             ILogger.LogError(ex, "ERROR: {Message}", ex.Message);
-            _isLoading = false;
+            _loadError = "Unable to load current-season statistics.";
         }
         finally
         {
@@ -138,11 +145,53 @@ else
     }
 
 
-    private async Task LoadStatsDataAsync()
+    private async Task LoadSeasonStatsAsync()
     {
-        await StatsData.EnsureDataLoadedAsync(); 
-        _recordsBySeason = StatsData.GetRecordsBySeason().ToDictionary() ?? new Dictionary<string, SeasonRecord>();
-        _highScoringWeeksByRosterId = StatsData.GetHighScoringWeeksByRosterId().ToDictionary() ?? new Dictionary<string, Dictionary<int, int>>();
+        var seasonRecords = await StatsFunctionsAPI.GetSeasonByRecordsAsync();
+        _recordsBySeason = StatsCalculation.BuildRecordsBySeason(seasonRecords);
+        _highScoringWeeksByRosterId = BuildHighScoringWeeksByRosterId(seasonRecords);
+    }
+
+    private IReadOnlyDictionary<string, Dictionary<int, int>> BuildHighScoringWeeksByRosterId(
+        IEnumerable<StatsSeasonByRecordResultModel> rows)
+    {
+        var highScoringWeeksByRosterId = new Dictionary<string, Dictionary<int, int>>();
+
+        foreach (var seasonGroup in rows.GroupBy(row => row.Season))
+        {
+            var countsByRosterId = new Dictionary<int, int>();
+            var previousPointsByRosterId = new Dictionary<int, decimal>();
+            var league = GetLeagueForSeason(seasonGroup.Key);
+            var playoffStart = league?.Settings?.PlayoffWeekStart ?? int.MaxValue;
+
+            foreach (var weekGroup in seasonGroup.GroupBy(row => row.Week).OrderBy(group => group.Key))
+            {
+                var weeklyPointsByRosterId = new Dictionary<int, decimal>();
+                foreach (var row in weekGroup)
+                {
+                    previousPointsByRosterId.TryGetValue(row.RosterId, out var previousPoints);
+                    weeklyPointsByRosterId[row.RosterId] = row.PointsFor - previousPoints;
+                    previousPointsByRosterId[row.RosterId] = row.PointsFor;
+                }
+
+                if (weekGroup.Key >= playoffStart || weeklyPointsByRosterId.Count == 0)
+                {
+                    continue;
+                }
+
+                var highScore = weeklyPointsByRosterId.Values.Max();
+                foreach (var rosterId in weeklyPointsByRosterId
+                             .Where(entry => entry.Value == highScore)
+                             .Select(entry => entry.Key))
+                {
+                    countsByRosterId[rosterId] = countsByRosterId.GetValueOrDefault(rosterId) + 1;
+                }
+            }
+
+            highScoringWeeksByRosterId[seasonGroup.Key] = countsByRosterId;
+        }
+
+        return highScoringWeeksByRosterId;
     }
 
 
@@ -158,8 +207,7 @@ else
         if (!_recordsBySeason.TryGetValue(seasonKey, out var seasonRecord)) return;
 
 
-        var league = LeagueData.AllLeagues.FirstOrDefault(l => l.Season == seasonKey)
-                     ?? LeagueData.AllLeagues.FirstOrDefault(l => l.LeagueId == LeagueData.CurrentLeagueId);
+        var league = GetLeagueForSeason(seasonKey);
         var playoffStart = league?.Settings?.PlayoffWeekStart ?? int.MaxValue;
         var lastScored = league?.Settings?.LastScoredLeg ?? 0;
 
@@ -185,9 +233,7 @@ else
             {
                 RosterId = kv.Key,
                 Record = kv.Value,
-                TeamName = RosterData.TeamNameByRosterId.TryGetValue(kv.Key, out var name)
-                    ? name
-                    : $"Roster {kv.Key}"
+                TeamName = DataLookups.GetTeamName(kv.Key)
             })
             .OrderByDescending(x => x.Record.Wins)
             .ThenByDescending(x => x.Record.PointsFor)
@@ -215,16 +261,14 @@ else
         seasonCounts ??= new Dictionary<int, int>();
 
 
-        var rosterIds = RosterData.TeamNameByRosterId.Keys
+        var rosterIds = DataLookups.Rosters.Select(roster => roster.RosterId)
             .Distinct()
             .ToList();
 
 
         foreach (var rosterId in rosterIds)
         {
-            var teamName = RosterData.TeamNameByRosterId.TryGetValue(rosterId, out var name)
-                ? name
-                : $"Roster {rosterId}";
+            var teamName = DataLookups.GetTeamName(rosterId);
             var count = seasonCounts.TryGetValue(rosterId, out var value) ? value : 0;
             _highScoringRows.Add(new HighScoringRow(teamName, count));
         }
@@ -241,7 +285,7 @@ else
 
     private string GetSeasonKey()
     {
-        var currentSeason = LeagueData.CurrentLeagueSeason;
+        var currentSeason = _nflState?.LeagueSeason;
         if (!string.IsNullOrWhiteSpace(currentSeason) && _recordsBySeason.ContainsKey(currentSeason))
         {
             return currentSeason;
@@ -252,6 +296,14 @@ else
             .OrderByDescending(k => k)
             .FirstOrDefault() ?? string.Empty;
     }
+
+    private LeagueModel? GetLeagueForSeason(string season) =>
+        _leagues.FirstOrDefault(league => league.Season == season)
+        ?? (_nflState?.LeagueSeason == season
+            ? _leagues.FirstOrDefault(league =>
+                league.Season == season
+                && string.Equals(league.Name?.Trim(), "Crush Cities", StringComparison.Ordinal))
+            : null);
 
 
     private sealed record SeasonRow(int Rank, string TeamName, Record Record, int RosterId);

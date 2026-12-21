@@ -35,6 +35,7 @@ public sealed class DraftPicksModel
     [JsonPropertyName("round")]
     public int Round { get; set; }
 
+    [JsonPropertyName("original_pick_owner")]
     public string? OriginalPickOwner { get; set; }
 }
 

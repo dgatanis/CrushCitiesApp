@@ -7,11 +7,11 @@
 @using Radzen.Blazor
 
 @inject ILogger<Teams> ILogger
-@inject LeagueData LeagueData
-@inject RosterData RosterData
-@inject UserData UserData
-@inject IStatsData StatsData
-@inject PlayerData PlayerData
+@inject ILeaguesFunctionsAPI LeaguesFunctionsAPI
+@inject DataLookups DataLookups
+@inject IStatsFunctionsAPI StatsFunctionsAPI
+@inject IMatchupsFunctionsAPI MatchupsFunctionsAPI
+@inject PlayersLookups PlayersLookups
 
 
 <PageTitle>Teams | @Brand</PageTitle>
@@ -33,64 +33,37 @@ else
         @foreach (var roster in _rosters ?? [])
         {
             var statsCollapseId = $"teamStatsCollapse_{roster.RosterId}";
-            var teamName = roster.OwnerId is not null && UserData.TeamNameByUserId.TryGetValue(roster.OwnerId, out var name)
-                ? name
-                : $"Roster {roster.RosterId}";
+            var teamName = DataLookups.GetTeamName(roster.RosterId);
 
-            var championships = StatsData.GetChampionshipCountByRosterId().TryGetValue(roster.RosterId, out var champCount)
-                ? champCount
-                : 0;
+            var championships = _teamStats?.ChampionshipCountByRosterId.GetValueOrDefault(roster.RosterId) ?? 0;
 
-            var finalsAppearances = StatsData.GetFinalsAppearancesByRosterId().TryGetValue(roster.RosterId, out var finalsCount)
-                ? finalsCount
-                : 0;
+            var finalsAppearances = _teamStats?.FinalsAppearancesByRosterId.GetValueOrDefault(roster.RosterId) ?? 0;
 
-            var playoffAppearances = StatsData.GetPlayoffAppearancesByRosterId().TryGetValue(roster.RosterId, out var playoffCount)
-                ? playoffCount
-                : 0;
+            var playoffAppearances = _teamStats?.PlayoffAppearancesByRosterId.GetValueOrDefault(roster.RosterId) ?? 0;
 
-            var lastPlaceFinishes = StatsData.GetLastPlaceFinishesByRosterId().TryGetValue(roster.RosterId, out var lastPlaceCount)
-                ? lastPlaceCount
-                : 0;
+            var lastPlaceFinishes = _teamStats?.LastPlaceFinishesByRosterId.GetValueOrDefault(roster.RosterId) ?? 0;
 
-            var mostTradedWithRosterId = StatsData.GetMostTradedWithRosterId().TryGetValue(roster.RosterId, out var tradedWithRosterId)
-                ? tradedWithRosterId
-                : 0;
-            var mostTradedWithName = RosterData.TeamNameByRosterId.TryGetValue(mostTradedWithRosterId, out var mostTradedWithTeamName)
-                ? mostTradedWithTeamName
-                : "N/A";
+            var mostTradedWithRosterId = _teamStats?.MostTradedWithRosterId.GetValueOrDefault(roster.RosterId) ?? 0;
+            var mostTradedWithName = mostTradedWithRosterId == 0
+                ? "N/A"
+                : DataLookups.GetTeamName(mostTradedWithRosterId);
 
-            var tradeCount = StatsData.GetTradeCountsByRosterId().TryGetValue(roster.RosterId, out var tradeCountValue)
-                ? tradeCountValue
-                : 0;
+            var tradeCount = _teamStats?.TradeCountsByRosterId.GetValueOrDefault(roster.RosterId) ?? 0;
 
-            var lowScoringWeeks = StatsData.GetLowScoringWeeksByRosterId().TryGetValue(roster.RosterId, out var lowWeeksCount)
-                ? lowWeeksCount
-                : 0;
+            var lowScoringWeeks = _teamStats?.LowScoringWeeksByRosterId.GetValueOrDefault(roster.RosterId) ?? 0;
                 
-            var highScoringWeeks = StatsData.GetHighScoringWeeksByRosterId().Values
-                .SelectMany(d => d)
-                .Where(kv => kv.Key == roster.RosterId)
-                .Select(kv => kv.Value)
-                .DefaultIfEmpty(0)
-                .Sum();
+            var highScoringWeeks = _teamStats?.HighScoringWeeksByRosterId.GetValueOrDefault(roster.RosterId) ?? 0;
 
-            var mostLossesAgainstRosterId = StatsData.GetMostLossesAgainstRosterId().TryGetValue(roster.RosterId, out var lossesAgainstRosterId)
-                ? lossesAgainstRosterId
-                : 0;
-            var mostLossesAgainstName = RosterData.TeamNameByRosterId.TryGetValue(mostLossesAgainstRosterId, out var mostLossesAgainstTeamName)
-                ? mostLossesAgainstTeamName
-                : "N/A";
+            var mostLossesAgainstRosterId = _teamStats?.MostLossesAgainstRosterId.GetValueOrDefault(roster.RosterId) ?? 0;
+            var mostLossesAgainstName = mostLossesAgainstRosterId == 0
+                ? "N/A"
+                : DataLookups.GetTeamName(mostLossesAgainstRosterId);
 
-            var mostWinsAgainstRosterId = StatsData.GetMostWinsAgainstRosterId().TryGetValue(roster.RosterId, out var winsAgainstRosterId)
-                ? winsAgainstRosterId
-                : 0;
-            var mostWinsAgainstName = RosterData.TeamNameByRosterId.TryGetValue(mostWinsAgainstRosterId, out var mostWinsAgainstTeamName)
-                ? mostWinsAgainstTeamName
-                : "N/A";
-            var ownerImage = UserData.OwnerAvatarByUserId.TryGetValue(RosterData.UserIdByRosterId.TryGetValue(roster.RosterId.ToString() ?? "", out var userId) ? userId : "", out var url) 
-                ? url 
-                : "";
+            var mostWinsAgainstRosterId = _teamStats?.MostWinsAgainstRosterId.GetValueOrDefault(roster.RosterId) ?? 0;
+            var mostWinsAgainstName = mostWinsAgainstRosterId == 0
+                ? "N/A"
+                : DataLookups.GetTeamName(mostWinsAgainstRosterId);
+            var ownerImage = DataLookups.GetOwnerAvatar(roster.OwnerId);
 
             <div class="col-12 col-sm-10 col-md-8 col-lg-6 col-xl-5 d-flex">
                 <div class="card shadow-sm common-container h-100 w-100">
@@ -213,7 +186,9 @@ else
     private string? AppBrand { get; set; }
     private string Brand => string.IsNullOrWhiteSpace(AppBrand) ? "FFL" : AppBrand;
     private bool _isLoading = true;
+    private List<LeagueModel> _leagues = [];
     private List<RostersModel>? _rosters = new List<RostersModel>();
+    private TeamStatsResult? _teamStats;
     private List<(string Season, Dictionary<int, int>)> _endOfSeasonFinishes = new ();
     private List<RosterSeasonSeries> _endOfSeasonSeries = new ();
     private int _maxRank = 10;
@@ -234,10 +209,29 @@ else
     {
         try 
         {
-            await Task.Yield(); 
-            await StatsData.EnsureDataLoadedAsync();
-            await LoadRosters();
-            await LoadScatterPlot();
+            await Task.Yield();
+            await DataLookups.LoadTeamsAsync();
+            await PlayersLookups.EnsureLoadedAsync();
+            _leagues = await LeaguesFunctionsAPI.GetLeaguesAsync();
+
+            var dashboardTask = StatsFunctionsAPI.GetStatsAsync();
+            var seasonRecordsTask = StatsFunctionsAPI.GetSeasonByRecordsAsync();
+            var matchupsTask = MatchupsFunctionsAPI.GetMatchupsAsync();
+            var tradesTask = StatsFunctionsAPI.GetTradeParticipantsAsync();
+            var playoffBracketsTask = StatsFunctionsAPI.GetPlayoffBracketsAsync();
+            await Task.WhenAll(dashboardTask, seasonRecordsTask, matchupsTask, tradesTask, playoffBracketsTask);
+
+            _teamStats = StatsCalculation.CalculateTeamStats(
+                await dashboardTask,
+                await seasonRecordsTask,
+                await matchupsTask,
+                await tradesTask,
+                await playoffBracketsTask,
+                _leagues);
+            _rosters = DataLookups.Rosters.ToList();
+            _maxRank = Math.Max(1, _rosters.Count);
+            _endOfSeasonFinishes = _teamStats.EndOfSeasonFinishes.ToList();
+            BuildEndOfSeasonSeries();
         }
         catch (Exception ex)
         {
@@ -252,21 +246,14 @@ else
     }
     
 
-    private async Task LoadRosters()
-    {
-        await RosterData.EnsureLoadedAsync();
-        _rosters = RosterData.Rosters?.ToList() ?? new List<RostersModel>();
-        _maxRank = Math.Max(1, _rosters.Count);
-    }
-
     private List<RosterPositions> GetRosterPlayerCounts(List<string> players)
     {
         List<RosterPositions> _rosterPlayers = new ();
 
         foreach(var playerId in players)
         {
-            var rosterPositions = LeagueData.AllLeagues.FirstOrDefault()?.RosterPositions ?? new List<string>();
-            var player = PlayerData.PlayerById.TryGetValue(playerId, out var thisPlayer) ? thisPlayer : null;
+            var rosterPositions = _leagues.FirstOrDefault()?.RosterPositions ?? new List<string>();
+            var player = PlayersLookups.PlayerById.TryGetValue(playerId, out var thisPlayer) ? thisPlayer : null;
             
             if(player is null || player.Position is null || !rosterPositions.Contains(player.Position ?? "")) continue;
             
@@ -284,13 +271,6 @@ else
         }
 
         return _rosterPlayers.OrderBy(x => x.Position).ToList();
-    }
-
-    private Task LoadScatterPlot()
-    {
-        _endOfSeasonFinishes = StatsData.GetEndOfSeasonFinishes().ToList();
-        BuildEndOfSeasonSeries();
-        return Task.CompletedTask;   
     }
 
     private void BuildEndOfSeasonSeries()
@@ -336,9 +316,7 @@ else
             var series = new RosterSeasonSeries
             {
                 RosterId = rosterId,
-                Name = RosterData.TeamNameByRosterId.TryGetValue(rosterId, out var name)
-                    ? name
-                    : $"Team {rosterId}",
+                Name = DataLookups.GetTeamName(rosterId),
                 Color = c.ToRgbString()
             };
 

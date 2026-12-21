@@ -3,12 +3,11 @@
 @using Shared.Models
 @using Shared.Services
 @inject ILogger<Matchups> ILogger
-@inject MatchupData MatchupData
-@inject RosterData RosterData
-@inject UserData UserData
-@inject PlayerData PlayerData
-@inject IStatsData StatsData
-@inject LeagueData LeagueData
+@inject IMatchupsFunctionsAPI MatchupsFunctionsAPI
+@inject IStatsFunctionsAPI StatsFunctionsAPI
+@inject DataLookups DataLookups
+@inject PlayersLookups PlayersLookups
+@inject ILeaguesFunctionsAPI LeaguesFunctionsAPI
 
 
 <PageTitle>Matchups | @Brand</PageTitle>
@@ -24,6 +23,10 @@
     <div class="d-flex justify-content-center">
         <Spinner Type="SpinnerType.Dots" Class="me-3" Color="SpinnerColor.Primary" Size="SpinnerSize.Large" />
     </div>
+}
+else if (!string.IsNullOrWhiteSpace(_loadError))
+{
+    <div class="alert alert-danger" role="alert">@_loadError</div>
 }
 else if (_matchups.Count == 0)
 {
@@ -45,7 +48,7 @@ else
                         {
                             <li>
                                 <button class="dropdown-item" type="button" @onclick="() => { _selectedRosterId1 = roster.RosterId; BuildWeekPages(); }">
-                                    @(RosterData.TeamNameByRosterId.TryGetValue(roster.RosterId, out var name) ? name : $"Roster {roster.RosterId}")
+                                    @DataLookups.GetTeamName(roster.RosterId)
                                 </button>
                             </li>
                             <li><hr class="dropdown-divider"></li>
@@ -83,7 +86,7 @@ else
                         {
                             <li>
                                 <button class="dropdown-item" type="button" @onclick="() => { _selectedRosterId2 = roster.RosterId; BuildWeekPages(); }">
-                                    @(RosterData.TeamNameByRosterId.TryGetValue(roster.RosterId, out var name) ? name : $"Roster {roster.RosterId}")
+                                    @DataLookups.GetTeamName(roster.RosterId)
                                 </button>
                             </li>
                             <li><hr class="dropdown-divider"></li>
@@ -135,7 +138,7 @@ else
             .OrderBy(g => g.Key ?? int.MaxValue)
             .Where(ShouldShowMatchup))
         {
-            var winnerRosterId = Shared.Services.StatsData.GetWinnerRosterId(matchupPartition);
+            var winnerRosterId = StatsCalculation.GetWinnerRosterId(matchupPartition);
             var matchupKey = matchupPartition.Key?.ToString() ?? "na";
             var teams = matchupPartition.OrderBy(m => m.RosterId).ToList();
 
@@ -153,9 +156,9 @@ else
                                         <div class="matchup-team-header-left">
                                             @if (roster is not null && !string.IsNullOrWhiteSpace(roster.OwnerId))
                                             {
-                                                <img class="owner-avatar" src=@(UserData.OwnerAvatarByUserId.TryGetValue(roster.OwnerId, out var name) ? name : $"Roster {roster.OwnerId}")>
+                                                <img class="owner-avatar" src="@DataLookups.GetOwnerAvatar(roster.OwnerId)">
                                             }
-                                            <div class="matchup-team-name">@(RosterData.TeamNameByRosterId.TryGetValue(team.RosterId, out var teamName) ? teamName : $"Roster {team.RosterId}")</div>
+                                            <div class="matchup-team-name">@DataLookups.GetTeamName(team.RosterId)</div>
                                             <div class="matchup-team-record badge text-warning border border-warning align-items-center text-nowrap">@GetRecordDisplay(currentPage.Season, currentPage.Week, team.RosterId)</div>
                                         </div>
                                         <div class="matchup-team-score" style="color: var(--@(winnerRosterId.HasValue && winnerRosterId.Value == team.RosterId ? "added" : "dropped"))">@team.Points</div>
@@ -168,7 +171,7 @@ else
                                     @foreach(var playerId in team.Starters ?? [])
                                     {
                                         slotIndex++;
-                                        var player = PlayerData.PlayerById.TryGetValue(playerId, out var p) ? p : null;
+                                        var player = PlayersLookups.PlayerById.TryGetValue(playerId, out var p) ? p : null;
                                         var positionLabel = slotIndex == 7 || slotIndex == 8 ? "FLEX" : slotIndex == 9 ? "SF" : player?.Position;
 
                                         <div class="player-row">
@@ -205,12 +208,14 @@ else
     private string Brand => string.IsNullOrWhiteSpace(AppBrand) ? "FFL" : AppBrand;
     private List<MatchupModel> _matchups = [];
     private bool _isLoading = true;
+    private string? _loadError;
     private List<RostersModel>? _rosters = null;
     private int _selectedRosterId1 = -1;
     private int _selectedRosterId2 = -1;
     private int _currentWeekIndex = 0;
     private List<(string Season, string Week, List<MatchupModel> Matchups)> _weekPages = [];
     private Dictionary<string, SeasonRecord> _recordsBySeason = new();
+    private NFLStateModel? _nflState;
 
 
 
@@ -232,16 +237,16 @@ else
         try
         {
             await Task.Yield();
-            await LeagueData.EnsureLoadedAsync();
+            _nflState = await LeaguesFunctionsAPI.GetNFLStateAsync();
             await LoadMatchupsAsync();
-            await PlayerData.EnsureLoadedAsync();
-            await LoadRostersAsync();
-            await LoadStatsDataAsync();
+            await PlayersLookups.EnsureLoadedAsync();
+            await DataLookups.LoadTeamsAsync();
+            LoadRosters();
         }
         catch (Exception ex)
         {
             ILogger.LogError(ex, "ERROR: {Message}", ex.Message);
-            _isLoading = false;
+            _loadError = "Unable to load matchups and season records from the database.";
         }
         finally
         {
@@ -257,8 +262,14 @@ else
     /// <returns></returns>
     private async Task LoadMatchupsAsync()
     {
-        await MatchupData.EnsureLoadedAsync();
-        _matchups = MatchupData.AllMatchups?.ToList() ?? new List<MatchupModel>();
+        var matchupsTask = MatchupsFunctionsAPI.GetMatchupsAsync();
+        var seasonRecordsTask = StatsFunctionsAPI.GetSeasonByRecordsAsync();
+        await Task.WhenAll(matchupsTask, seasonRecordsTask);
+
+        _matchups = (await matchupsTask)
+            .Where(matchup => matchup.MatchupId is not null)
+            .ToList();
+        _recordsBySeason = StatsCalculation.BuildRecordsBySeason(await seasonRecordsTask);
         BuildWeekPages();
     }
 
@@ -267,23 +278,11 @@ else
     /// Loads Rosters 
     /// </summary>
     /// <returns></returns>
-    private async Task LoadRostersAsync()
+    private void LoadRosters()
     {
-        await RosterData.EnsureLoadedAsync();
-        await RosterData.EnsureLookupsLoadedAsync();
-        _rosters = RosterData.Rosters?.ToList() ?? new List<RostersModel>();
+        _rosters = DataLookups.Rosters.ToList();
     }
 
-
-    /// <summary>
-    /// Loads Stats data
-    /// </summary>
-    /// <returns></returns>
-    private async Task  LoadStatsDataAsync()
-    {
-        await StatsData.EnsureDataLoadedAsync();
-        _recordsBySeason = StatsData.GetRecordsBySeason().ToDictionary() ?? new Dictionary<string, SeasonRecord>();
-    }
 
     private void BuildWeekPages()
     {
@@ -325,9 +324,10 @@ else
             return 0;
         }
 
-        if (int.TryParse(LeagueData.CurrentLeagueSeason, out var currentSeason) &&
-            int.TryParse(LeagueData.CurrentLeagueWeek, out var currentWeek))
+        if (_nflState is not null &&
+            int.TryParse(_nflState.LeagueSeason, out var currentSeason))
         {
+            var currentWeek = _nflState.Leg;
             for (var i = 0; i < _weekPages.Count; i++)
             {
                 var page = _weekPages[i];
@@ -404,9 +404,7 @@ else
     private string GetDropdownLabel(int rosterId)
     {
         if (rosterId == -1) return "Filter by team";
-        return RosterData.TeamNameByRosterId.TryGetValue(rosterId, out var name)
-            ? name
-            : $"Roster {rosterId}";
+        return DataLookups.GetTeamName(rosterId);
     }
 
     private string GetRecentMeetingResults(int rosterId, int opponentRosterId)
@@ -426,7 +424,7 @@ else
             })
             .Select(g => new
             {
-                WinnerRosterId = Shared.Services.StatsData.GetWinnerRosterId(g),
+                WinnerRosterId = StatsCalculation.GetWinnerRosterId(g),
                 Season = g.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.Season))?.Season ?? string.Empty,
                 Week = g.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.Week))?.Week ?? string.Empty
             })
@@ -500,10 +498,20 @@ else
     private async Task ReloadMatchups()
     {
         _isLoading = true;
-        MatchupData.ClearAllMatchups();
-        await LoadMatchupsAsync();
-        _matchups = MatchupData.AllMatchups?.ToList() ?? new List<MatchupModel>();
-        _isLoading = false;
+        _loadError = null;
+        try
+        {
+            await LoadMatchupsAsync();
+        }
+        catch (Exception ex)
+        {
+            ILogger.LogError(ex, "Failed to reload matchups and season records from the database.");
+            _loadError = "Unable to load matchups and season records from the database.";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
     }
 
 

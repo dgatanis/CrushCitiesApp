@@ -12,21 +12,18 @@ builder.Services
     .AddApplicationInsightsTelemetryWorkerService()
     .ConfigureFunctionsApplicationInsights();
 
-builder.Services.AddMemoryCache();
-
 builder.Services.AddHttpClient("SleeperClient", client =>
     client.BaseAddress = new Uri("https://api.sleeper.app/v1/"));
 
-builder.Services.AddScoped<ICacheService, CacheService>();
-builder.Services.AddScoped<IPlayerService, PlayerService>();
 builder.Services.AddScoped<PlayerSyncService>();
-builder.Services.AddScoped<IUserService, UserService>();
-builder.Services.AddScoped<ITransactionService, TransactionService>();
-builder.Services.AddScoped<IRosterService, RosterService>();
-builder.Services.AddScoped<IMatchupService, MatchupService>();
-builder.Services.AddScoped<ILeagueService, LeagueService>();
-builder.Services.AddScoped<IDraftService, DraftService>();
-
-
+builder.Services.AddScoped<UserSyncService>();
+builder.Services.AddScoped<TransactionsSyncService>();
+builder.Services.AddScoped<RosterSyncService>();
+builder.Services.AddScoped<MatchupsSyncService>();
+builder.Services.AddScoped<PlayoffBracketsSyncService>();
+builder.Services.AddScoped<DraftsSyncService>();
+builder.Services.AddScoped<LeagueSyncService>();
+builder.Services.AddScoped<NFLStateSyncService>();
+builder.Services.AddScoped<StatsSyncService>();
 
 builder.Build().Run();

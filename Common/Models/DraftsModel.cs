@@ -132,6 +132,15 @@ public sealed class DraftSettingsModel
     public int Teams { get; set; }
 }
 
+public sealed class DraftsDatabaseResultModel
+{
+    [JsonPropertyName("drafts")]
+    public List<DraftsModel> Drafts { get; set; } = [];
+
+    [JsonPropertyName("draftPicks")]
+    public List<DraftPicksModel> DraftPicks { get; set; } = [];
+}
+
 /// <summary>
 /// Stores details about each draft season for easier looping in html
 /// </summary>

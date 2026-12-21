@@ -1,12 +1,9 @@
 @page "/"
 @using Microsoft.Extensions.Logging
-@using Shared.Models
 @using Shared.Services
 @inject ILogger<Home> ILogger
 @inject NavigationManager Nav
-@inject RosterData RosterData 
-@inject UserData UserData
-@inject LeagueData LeagueData
+@inject DataLookups DataLookups
 
 
 <PageTitle>Home | @Brand</PageTitle>
@@ -36,13 +33,13 @@ else
     </div>  
     <div class="d-flex justify-content-center">
         <div class="teams-container gap-4 justify-content-center">
-            @foreach (var roster in _rosters)
+            @foreach (var roster in DataLookups.Rosters)
             {
                 @if (!string.IsNullOrWhiteSpace(roster.OwnerId))
                 {
                     <button type="button" title="View Roster" class="btn btn-outline-secondary common-container border-3" @onclick="@(() => Nav.NavigateTo($"/rosters?selectedRosterId={roster.RosterId}#roster_{roster.RosterId}"))">
-                    <img class="owner-avatar" src="@(UserData.OwnerAvatarByUserId.TryGetValue(roster.OwnerId, out var name) ? name : $"Roster {roster.OwnerId}")">
-                    <span class="team-name">@(UserData.TeamNameByUserId.TryGetValue(roster.OwnerId, out var teamName) ? teamName : "Team Not Found")</span>
+                    <img class="owner-avatar" src="@DataLookups.GetOwnerAvatar(roster.OwnerId)">
+                    <span class="team-name">@DataLookups.GetTeamName(roster.RosterId)</span>
                 </button>
                 }
             }
@@ -58,7 +55,6 @@ else
     private bool _isLoading = true;
 
     private string Brand => string.IsNullOrWhiteSpace(AppBrand) ? "FFL" : AppBrand;
-    private List<RostersModel> _rosters = new List<RostersModel>();
 
 
     protected override void OnInitialized()
@@ -76,8 +72,7 @@ else
         try
         {
             await Task.Yield();
-            await UserData.EnsureLoadedAsync();
-            await LoadRostersAsync();
+            await DataLookups.LoadTeamsAsync();
         }
         catch (Exception ex)
         {
@@ -89,12 +84,6 @@ else
             _isLoading = false;
             await InvokeAsync(StateHasChanged);
         }
-    }
-
-    private async Task LoadRostersAsync()
-    {
-        await RosterData.EnsureLoadedAsync();
-        _rosters = RosterData.Rosters?.ToList() ?? new List<RostersModel>();
     }
 
 }
