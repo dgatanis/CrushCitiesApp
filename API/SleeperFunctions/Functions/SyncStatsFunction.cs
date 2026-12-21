@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Logging;
 using SleeperFunctions.Application;
@@ -105,21 +103,4 @@ public sealed class SyncStatsFunction(
         _logger.LogInformation("Refreshed dbo.Stats_SeasonByRecord with {Count} records.", count);
     }
 
-    [Function("BackfillStatsSeasonByRecord")]
-    public async Task<IActionResult> BackfillSeasonByRecords(
-        [HttpTrigger(
-            AuthorizationLevel.Function,
-            "post",
-            Route = "stats/season-by-record/backfill")] HttpRequest request,
-        CancellationToken cancellationToken)
-    {
-        var count = await _statsSyncService.RefreshSeasonByRecordsAsync(cancellationToken);
-        _logger.LogInformation("Backfilled dbo.Stats_SeasonByRecord with {Count} records.", count);
-
-        return new OkObjectResult(new
-        {
-            Table = "dbo.Stats_SeasonByRecord",
-            RowsRefreshed = count
-        });
-    }
 }

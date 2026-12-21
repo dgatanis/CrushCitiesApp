@@ -1,6 +1,4 @@
-﻿using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.Azure.Functions.Worker;
+﻿using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Logging;
 using SleeperFunctions.Application;
 
@@ -25,13 +23,4 @@ public class SyncUserFunctions(
             leagueId);
     }
 
-    [Function("SyncUsersToDatabaseOnDemand")]
-    public async Task<IActionResult> SyncUsersToDatabaseOnDemand(
-        [HttpTrigger(AuthorizationLevel.Function, "post", Route = "users/sync")] HttpRequest req,
-        CancellationToken cancellationToken)
-    {
-        var leagueId = req.Query["league_id"].ToString();
-        var (syncedLeagueId, userCount) = await _userSyncService.SyncUsersAsync(leagueId, cancellationToken);
-        return new OkObjectResult(new { LeagueId = syncedLeagueId, UserCount = userCount });
-    }
 }
