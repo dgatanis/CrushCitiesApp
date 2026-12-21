@@ -4,11 +4,9 @@
 @using Shared.Models
 @using Shared.Services
 @inject ILogger<Drafts> ILogger
-@inject LeagueData LeagueData
-@inject DraftData DraftData
-@inject PlayerData PlayerData
-@inject RosterData RosterData
-@inject UserData UserData
+@inject IDraftsFunctionsAPI DraftsFunctionsAPI
+@inject PlayersLookups PlayersLookups
+@inject DataLookups DataLookups
 
 
 <PageTitle>Drafts | @Brand</PageTitle>
@@ -50,8 +48,8 @@ else
                         class=@($"row-item team-header {(IsSelectedTeam(draft.DraftId, team.Value) ? "team-header-selected" : "")}")
                         @onclick="() => SelectDraftTeam(draft.DraftId, team.Value)">
                             <div>
-                                <img class="owner-avatar" src=@(UserData.OwnerAvatarByUserId.TryGetValue(team.Value, out var name) ? name : $"Roster {team.Value}") />
-                                <div style="font-size: .9rem;">@(UserData.TeamNameByUserId.TryGetValue(team.Value, out var teamName) ? teamName : "Team Not Found")</div>
+                                <img class="owner-avatar" src="@DataLookups.GetOwnerAvatar(team.Value)" />
+                                <div style="font-size: .9rem;">@GetTeamNameByUserId(team.Value)</div>
                             </div>
                     </th> 
                 }
@@ -65,31 +63,29 @@ else
                     {
                         @if(pick is not null && pick.PlayerId is not null)
                         {
-                            var pickedPlayer = PlayerData.PlayerById.TryGetValue(pick.PlayerId, out var p) ? p : null;
-                            var isOriginalOwner =   draft?.DraftOrder is not null 
-                                                        ? draft.DraftOrder.TryGetValue(pick.DraftSlot, out var originalPickedByUserId)
-                                                        && RosterData.RosterIdByUserId.TryGetValue(originalPickedByUserId, out var originalRosterId)
-                                                        && originalRosterId == pick.RosterId
-                                                        : false;
+                            var pickedPlayer = PlayersLookups.PlayerById.TryGetValue(pick.PlayerId, out var p) ? p : null;
+                            var isOriginalOwner = draft?.DraftOrder is not null
+                                && draft.DraftOrder.TryGetValue(pick.DraftSlot, out var originalPickedByUserId)
+                                && GetRosterIdByUserId(originalPickedByUserId) == pick.RosterId;
                             <td scope="row" class="row-item">
                                 <div class=@($"pick-container {GetPickContainerClass(pick)}")
                                      style=@($"background-color:var(--{pick?.Metadata?.Position?.ToUpper()});")>
                                     <div class="selection-label">@GetSelectionLabel(pick is not null ? pick : new DraftPicksModel(), draft ?? new DraftPickSeasonSummary())</div>
                                     @if (!isOriginalOwner)
                                     {
-                                        <img class="owner-avatar-xsmall" title="Drafted by @(UserData.TeamNameByUserId.TryGetValue(pick?.PickedBy ?? "", out var teamName) ? teamName : $"Team Not Found")" 
-                                            src=@(UserData.OwnerAvatarByUserId.TryGetValue(pick?.PickedBy ?? "", out var name) ? name : "") />
+                                        <img class="owner-avatar-xsmall" title="Drafted by @GetTeamNameByUserId(pick?.PickedBy)"
+                                            src="@DataLookups.GetOwnerAvatar(pick?.PickedBy)" />
                                     }
                                     <div class="player-position">@pickedPlayer?.Position</div>
                                     <div class="player-name">@pickedPlayer?.Firstname @pickedPlayer?.Lastname</div>
                                     <div class="player-image-container">
                                         <div class="player-image" style="background-image: url(https://sleepercdn.com/content/nfl/players/thumb/@(pick?.PlayerId).jpg), url(https://sleepercdn.com/images/v2/icons/player_default.webp)" >
-                                            <img class="player-team-logo" src=@(pickedPlayer?.Team is not null && PlayerData.PlayerNFLTeamImageByAbbr.TryGetValue(pickedPlayer.Team, out var img) ? img : "/images/question-mark.png")/>
+                                            <img class="player-team-logo" src="@PlayersLookups.GetNFLTeamImageUrl(pickedPlayer?.Team)"/>
                                         </div>
                                     </div>
                                     <div class="player-college">@pickedPlayer?.College</div>
                                     <div class="player-nickname">
-                                        @(RosterData.PlayerNicknameByRosterId.TryGetValue((RosterData.RosterIdByUserId.TryGetValue(pick?.PickedBy?.ToString() ?? "", out var rosterId) ? rosterId : 0, pick?.PlayerId ?? ""), out var nick) ? nick : "")
+                                        @GetPlayerNickname(GetRosterIdByUserId(pick?.PickedBy), pick?.PlayerId)
                                     </div>
                                 </div>
                             </td>
@@ -162,10 +158,21 @@ else
         _draftPicks.Clear();
         try
         {       
-            await DraftData.EnsureLoadedAsync();
-            
-            _draftHistory = DraftData.DraftHistory?.ToList() ?? new List<DraftPickSeasonSummary>();
-            _draftPicks = DraftData.AllDraftPicks?.ToList() ?? new List<DraftPicksModel>();
+            await DataLookups.LoadTeamsAsync();
+            await PlayersLookups.EnsureLoadedAsync();
+            var draftData = await DraftsFunctionsAPI.GetDraftDataAsync();
+            _draftPicks = draftData.DraftPicks;
+            _draftHistory = draftData.Drafts
+                .Select(draft => new DraftPickSeasonSummary
+                {
+                    Season = draft.Season,
+                    LeagueId = draft.LeagueId,
+                    DraftId = draft.DraftId,
+                    DraftOrder = draft.DraftOrder?.ToDictionary(
+                        entry => entry.Value,
+                        entry => entry.Key) ?? new Dictionary<int, string>()
+                })
+                .ToList();
         }
         finally
         {
@@ -191,6 +198,20 @@ else
         var pickInRound = ((pick.PickNo - 1) % teams) + 1;
         return $"{pick.Round}.{pickInRound:D2}";
     }
+
+    private int? GetRosterIdByUserId(string? userId) =>
+        string.IsNullOrWhiteSpace(userId)
+            ? null
+            : DataLookups.Rosters.FirstOrDefault(roster => roster.OwnerId == userId)?.RosterId;
+
+    private string GetTeamNameByUserId(string? userId)
+    {
+        var rosterId = GetRosterIdByUserId(userId);
+        return rosterId.HasValue ? DataLookups.GetTeamName(rosterId.Value) : "Team Not Found";
+    }
+
+    private string GetPlayerNickname(int? rosterId, string? playerId) =>
+        rosterId.HasValue ? DataLookups.GetPlayerNickname(rosterId.Value, playerId) : "";
 
 
 

@@ -3,11 +3,9 @@
 @using Shared.Models
 @using Shared.Services
 @inject ILogger<Stats> ILogger
-@inject UserData UserData
-@inject RosterData RosterData
-@inject PlayerData PlayerData
-@inject LeagueData LeagueData
-@inject IStatsData StatsData
+@inject IStatsFunctionsAPI StatsFunctionsAPI
+@inject DataLookups DataLookups
+@inject PlayersLookups PlayersLookups
 
 
 <PageTitle>Stats | @Brand</PageTitle>
@@ -23,6 +21,10 @@
     <div class="d-flex justify-content-center">
         <Spinner Type="SpinnerType.Dots" Class="me-3" Color="SpinnerColor.Primary" Size="SpinnerSize.Large" />
     </div>
+}
+else if (!string.IsNullOrWhiteSpace(_loadError))
+{
+    <div class="alert alert-danger" role="alert">@_loadError</div>
 }
 else 
 {
@@ -40,7 +42,7 @@ else
                     <tbody>
                         @foreach(var t in _lowScoringTeams ?? [])
                         {
-                            var teamName = RosterData.TeamNameByRosterId.TryGetValue(t.RosterId, out var name) ? name : "";
+                            var teamName = DataLookups.GetTeamName(t.RosterId);
                             var seasonWeekText = !string.IsNullOrWhiteSpace(t.Season) || !string.IsNullOrWhiteSpace(t.Week)
                                 ? $"({(!string.IsNullOrWhiteSpace(t.Season) ? t.Season : "N/A")}{(!string.IsNullOrWhiteSpace(t.Season) && !string.IsNullOrWhiteSpace(t.Week) ? ", " : "")}{(!string.IsNullOrWhiteSpace(t.Week) ? $"Week {t.Week}" : "")})"
                                 : "";
@@ -72,7 +74,7 @@ else
                     <tbody>
                         @foreach(var t in _topScoringTeams ?? [])
                         {
-                            var teamName = RosterData.TeamNameByRosterId.TryGetValue(t.RosterId, out var name) ? name : "";
+                            var teamName = DataLookups.GetTeamName(t.RosterId);
                             var seasonWeekText = !string.IsNullOrWhiteSpace(t.Season) || !string.IsNullOrWhiteSpace(t.Week)
                                 ? $"({(!string.IsNullOrWhiteSpace(t.Season) ? t.Season : "N/A")}{(!string.IsNullOrWhiteSpace(t.Season) && !string.IsNullOrWhiteSpace(t.Week) ? ", " : "")}{(!string.IsNullOrWhiteSpace(t.Week) ? $"Week {t.Week}" : "")})"
                                 : "";
@@ -107,10 +109,10 @@ else
                                                                     .Where(kv => t.Starters != null && t.Starters.Contains(kv.Key))
                                                                     .OrderBy(kv => kv.Value)
                                                                     .FirstOrDefault();
-                            var player = PlayerData.PlayerById.TryGetValue(playerPoints.Key, out var p) ? p : null;
+                            var player = PlayersLookups.PlayerById.TryGetValue(playerPoints.Key, out var p) ? p : null;
                             if(player is not null)
                             {
-                                var teamName = RosterData.TeamNameByRosterId.TryGetValue(t.RosterId, out var name) ? name : "";
+                                var teamName = DataLookups.GetTeamName(t.RosterId);
                                 var seasonWeekText = !string.IsNullOrWhiteSpace(t.Season) || !string.IsNullOrWhiteSpace(t.Week)
                                     ? $"({(!string.IsNullOrWhiteSpace(t.Season) ? t.Season : "N/A")}{(!string.IsNullOrWhiteSpace(t.Season) && !string.IsNullOrWhiteSpace(t.Week) ? ", " : "")}{(!string.IsNullOrWhiteSpace(t.Week) ? $"Week {t.Week}" : "")})"
                                     : "";
@@ -148,10 +150,10 @@ else
                                                                         .Where(kv => t.Starters != null && t.Starters.Contains(kv.Key))
                                                                         .OrderByDescending(kv => kv.Value)
                                                                         .FirstOrDefault();
-                            var player = PlayerData.PlayerById.TryGetValue(playerPoints.Key, out var p) ? p : null;
+                            var player = PlayersLookups.PlayerById.TryGetValue(playerPoints.Key, out var p) ? p : null;
                             if(player is not null)
                             {
-                                var teamName = RosterData.TeamNameByRosterId.TryGetValue(t.RosterId, out var name) ? name : "";
+                                var teamName = DataLookups.GetTeamName(t.RosterId);
                                 var seasonWeekText = !string.IsNullOrWhiteSpace(t.Season) || !string.IsNullOrWhiteSpace(t.Week)
                                     ? $"({(!string.IsNullOrWhiteSpace(t.Season) ? t.Season : "N/A")}{(!string.IsNullOrWhiteSpace(t.Season) && !string.IsNullOrWhiteSpace(t.Week) ? ", " : "")}{(!string.IsNullOrWhiteSpace(t.Week) ? $"Week {t.Week}" : "")})"
                                     : "";
@@ -186,7 +188,7 @@ else
                             .ThenBy(kv => kv.Key))
                         {
                             <tr>
-                                <td>@(RosterData.TeamNameByRosterId.TryGetValue(kv.Key, out var name) ? name : "")</td>
+                                <td>@DataLookups.GetTeamName(kv.Key)</td>
                                 <td>@kv.Value</td>
                             </tr>
                         }
@@ -208,7 +210,7 @@ else
                             .ThenBy(kv => kv.Key))
                         {
                             <tr>
-                                <td>@(RosterData.TeamNameByRosterId.TryGetValue(kv.Key, out var name) ? name : "")</td>
+                                <td>@DataLookups.GetTeamName(kv.Key)</td>
                                 <td>@kv.Value</td>
                             </tr>
                         }
@@ -228,7 +230,7 @@ else
                         @foreach (var kv in _largestMarginOfVictory ?? [])
                         {
                             var t = kv.Key;
-                            var teamName = RosterData.TeamNameByRosterId.TryGetValue(t.RosterId, out var name) ? name : "";
+                            var teamName = DataLookups.GetTeamName(t.RosterId);
                             var seasonWeekText = !string.IsNullOrWhiteSpace(t.Season) || !string.IsNullOrWhiteSpace(t.Week)
                                 ? $"({(!string.IsNullOrWhiteSpace(t.Season) ? t.Season : "N/A")}{(!string.IsNullOrWhiteSpace(t.Season) && !string.IsNullOrWhiteSpace(t.Week) ? ", " : "")}{(!string.IsNullOrWhiteSpace(t.Week) ? $"Week {t.Week}" : "")})"
                                 : "";
@@ -261,7 +263,7 @@ else
                         @foreach (var kv in _tightestMarginOfVictory ?? [])
                         {
                             var t = kv.Key;
-                            var teamName = RosterData.TeamNameByRosterId.TryGetValue(t.RosterId, out var name) ? name : "";
+                            var teamName = DataLookups.GetTeamName(t.RosterId);
                             var seasonWeekText = !string.IsNullOrWhiteSpace(t.Season) || !string.IsNullOrWhiteSpace(t.Week)
                                 ? $"({(!string.IsNullOrWhiteSpace(t.Season) ? t.Season : "N/A")}{(!string.IsNullOrWhiteSpace(t.Season) && !string.IsNullOrWhiteSpace(t.Week) ? ", " : "")}{(!string.IsNullOrWhiteSpace(t.Week) ? $"Week {t.Week}" : "")})"
                                 : "";
@@ -298,7 +300,7 @@ else
                             .ThenBy(kv => kv.Key))
                         {
                             <tr>
-                                <td>@(RosterData.TeamNameByRosterId.TryGetValue(kv.Key, out var name) ? name : "")</td>
+                                <td>@DataLookups.GetTeamName(kv.Key)</td>
                                 <td>@kv.Value</td>
                             </tr>
                         }
@@ -325,7 +327,7 @@ else
     private Dictionary<int, int> _lowScoringWeeksByRosterId = new Dictionary<int, int>();
     private List<KeyValuePair<MatchupModel, double>> _largestMarginOfVictory = new();
     private List<KeyValuePair<MatchupModel, double>> _tightestMarginOfVictory = new();
-
+    private string? _loadError;
 
 
     protected override void OnInitialized()
@@ -343,23 +345,38 @@ else
         try
         {
             await Task.Yield();
-            await StatsData.EnsureDataLoadedAsync();
-            await LeagueData.EnsureLoadedAsync();
+            await PlayersLookups.EnsureLoadedAsync();
 
-            _topScoringTeams = StatsData.GetTopScoringTeams().Take(10).ToList() ?? [];
-            _lowScoringTeams = StatsData.GetLowScoringTeams().Take(10).ToList() ?? [];
-            _topScoringPlayers = StatsData.GetTopScoringPlayers().Take(10).ToList() ?? [];
-            _lowScoringPlayers = StatsData.GetLowScoringPlayers().Take(10).ToList() ?? [];
-            _largestMarginOfVictory = StatsData.GetLargestMarginOfVictory().Take(10).ToList() ?? [];
-            _tightestMarginOfVictory = StatsData.GetTightestMarginOfVictory().Take(10).ToList() ?? [];
-            _recordByRosterId = StatsData.SumRecords(StatsData.GetRecordsBySeason().ToDictionary()) ?? new Dictionary<int, string>();
-            _highScoringWeeksByRosterId = StatsData.SumHighScoringWeeks(StatsData.GetHighScoringWeeksByRosterId().ToDictionary()) ?? new Dictionary<int, int>();
-            _lowScoringWeeksByRosterId = StatsData.GetLowScoringWeeksByRosterId()?.ToDictionary() ?? new Dictionary<int, int>();
+            var teamsTask = DataLookups.LoadTeamsAsync();
+            var statsTask = StatsFunctionsAPI.GetStatsAsync();
+            await Task.WhenAll(teamsTask, statsTask);
+
+            var stats = await statsTask;
+
+            _topScoringTeams = stats.TopScoringTeams.Select(ToMatchupModel).ToList();
+            _lowScoringTeams = stats.LowestScoringTeams.Select(ToMatchupModel).ToList();
+            _topScoringPlayers = stats.TopScoringStarters.Select(ToMatchupModel).ToList();
+            _lowScoringPlayers = stats.LowestScoringStarters.Select(ToMatchupModel).ToList();
+            _largestMarginOfVictory = stats.LargestMarginsVictory
+                .Select(result => new KeyValuePair<MatchupModel, double>(ToMatchupModel(result), result.Margin))
+                .ToList();
+            _tightestMarginOfVictory = stats.TightestMarginsVictory
+                .Select(result => new KeyValuePair<MatchupModel, double>(ToMatchupModel(result), result.Margin))
+                .ToList();
+            _recordByRosterId = stats.AllTimeRecords.ToDictionary(
+                result => result.RosterId,
+                result => result.Ties > 0
+                    ? $"{result.Wins}-{result.Losses}-{result.Ties}"
+                    : $"{result.Wins}-{result.Losses}");
+            _highScoringWeeksByRosterId = stats.MostHighScoringWeeks
+                .ToDictionary(result => result.RosterId, result => result.ScoringWeeks);
+            _lowScoringWeeksByRosterId = stats.MostLowScoringWeeks
+                .ToDictionary(result => result.RosterId, result => result.ScoringWeeks);
         }
         catch (Exception ex)
         {
             ILogger.LogError(ex, "ERROR: {Message}", ex.Message);
-            _isLoading = false;
+            _loadError = "Unable to load statistics from the database.";
         }
         finally
         {
@@ -367,4 +384,24 @@ else
             await InvokeAsync(StateHasChanged);
         }
     }
+
+    private static MatchupModel ToMatchupModel(StatsTeamResultModel result) => new()
+    {
+        LeagueId = result.LeagueId,
+        Season = result.Season,
+        Week = result.Week,
+        RosterId = result.RosterId,
+        Points = result.Points
+    };
+
+    private static MatchupModel ToMatchupModel(StatsStarterResultModel result) => new()
+    {
+        LeagueId = result.LeagueId,
+        Season = result.Season,
+        Week = result.Week,
+        RosterId = result.RosterId,
+        Points = result.Points,
+        Starters = [result.PlayerId],
+        PlayersPoints = new Dictionary<string, double> { [result.PlayerId] = result.Points }
+    };
 }

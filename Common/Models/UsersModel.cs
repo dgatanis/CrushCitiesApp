@@ -15,7 +15,7 @@ public sealed class UsersModel
     public bool IsBot { get; set; }
 
     [JsonPropertyName("is_owner")]
-    public bool IsOwner { get; set; }
+    public bool? IsOwner { get; set; }
 
     [JsonPropertyName("league_id")]
     public string? LeagueId { get; set; }

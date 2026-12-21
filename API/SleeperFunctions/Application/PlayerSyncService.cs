@@ -42,7 +42,7 @@ public sealed class PlayerSyncService(
             }
 
             await using var connection = new SqlConnection(connectionString);
-            await connection.OpenAsync(cancellationToken);
+            await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
             var batch = new List<JsonObject>(BatchSize);
             var syncedCount = 0;
@@ -73,8 +73,9 @@ public sealed class PlayerSyncService(
                 syncedCount += batch.Count;
             }
 
-            await InsertLogAsync(
+            await CommonLogService.InsertLogAsync(
                 connection,
+                ServiceName,
                 $"Successfully synchronized {syncedCount} NFL player records to dbo.Players.",
                 cancellationToken);
 
@@ -88,8 +89,9 @@ public sealed class PlayerSyncService(
             {
                 try
                 {
-                    await InsertLogAsync(
+                    await CommonLogService.InsertLogAsync(
                         connectionString,
+                        ServiceName,
                         $"Failed to synchronize NFL player records to dbo.Players.{Environment.NewLine}{exception}",
                         CancellationToken.None);
                 }
@@ -101,32 +103,6 @@ public sealed class PlayerSyncService(
 
             throw;
         }
-    }
-
-    private static async Task InsertLogAsync(
-        SqlConnection connection,
-        string logs,
-        CancellationToken cancellationToken)
-    {
-        const string sql = """
-            INSERT INTO dbo.CommonLogs (LogDateUTC, ServiceName, Logs)
-            VALUES (GETUTCDATE(), @ServiceName, @Logs);
-            """;
-
-        await using var command = new SqlCommand(sql, connection);
-        command.Parameters.Add("@ServiceName", System.Data.SqlDbType.NVarChar, 100).Value = ServiceName;
-        command.Parameters.Add("@Logs", System.Data.SqlDbType.NVarChar, -1).Value = logs;
-        await command.ExecuteNonQueryAsync(cancellationToken);
-    }
-
-    private static async Task InsertLogAsync(
-        string connectionString,
-        string logs,
-        CancellationToken cancellationToken)
-    {
-        await using var connection = new SqlConnection(connectionString);
-        await connection.OpenAsync(cancellationToken);
-        await InsertLogAsync(connection, logs, cancellationToken);
     }
 
     private static async Task UpsertBatchAsync(
@@ -308,7 +284,8 @@ public sealed class PlayerSyncService(
                     Hashtag = source.Hashtag,
                     College = source.College,
                     SearchFirstName = source.SearchFirstName,
-                    BirthCity = source.BirthCity
+                    BirthCity = source.BirthCity,
+                    ModifiedDateUTC = SYSUTCDATETIME()
             WHEN NOT MATCHED THEN
                 INSERT
                 (
@@ -322,7 +299,8 @@ public sealed class PlayerSyncService(
                     SearchLastName, FullName, Weight, Sport, InjuryStatus,
                     RotowireId, PracticeParticipation, FirstName, OptaId,
                     SportradarId, InjuryBodyPart, KalshiId, SearchRank, Position,
-                    CompetitionsJson, Age, Hashtag, College, SearchFirstName, BirthCity
+                    CompetitionsJson, Age, Hashtag, College, SearchFirstName, BirthCity,
+                    ModifiedDateUTC
                 )
                 VALUES
                 (
@@ -339,7 +317,8 @@ public sealed class PlayerSyncService(
                     source.RotowireId, source.PracticeParticipation, source.FirstName, source.OptaId,
                     source.SportradarId, source.InjuryBodyPart, source.KalshiId, source.SearchRank,
                     source.Position, source.CompetitionsJson, source.Age, source.Hashtag,
-                    source.College, source.SearchFirstName, source.BirthCity
+                    source.College, source.SearchFirstName, source.BirthCity,
+                    SYSUTCDATETIME()
                 );
             """;
 
