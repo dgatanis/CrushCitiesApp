@@ -101,29 +101,14 @@ public sealed class TransactionsSyncService(
     {
         await using var connection = new SqlConnection(connectionString);
         await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
-
-        const string weekSql = """
-            SELECT TOP (1) Week
-            FROM dbo.NFLState
-            WHERE TRY_CONVERT(INT, Season) IS NOT NULL
-            ORDER BY TRY_CONVERT(INT, Season) DESC;
-            """;
-
-        await using var weekCommand = new SqlCommand(weekSql, connection);
+        await using var weekCommand = StoredProcedureCommand.Create(connection, "dbo.GetLatestNFLWeek");
         var weekValue = await weekCommand.ExecuteScalarAsync(cancellationToken);
         if (weekValue is not int week)
         {
             throw new InvalidOperationException("No current NFL week was found in dbo.NFLState.");
         }
 
-        const string leagueSql = """
-            SELECT TOP (1) LeagueId
-            FROM dbo.Leagues
-            WHERE TRY_CONVERT(INT, Season) IS NOT NULL
-            ORDER BY TRY_CONVERT(INT, Season) DESC, LeagueId DESC;
-            """;
-
-        await using var leagueCommand = new SqlCommand(leagueSql, connection);
+        await using var leagueCommand = StoredProcedureCommand.Create(connection, "dbo.GetCurrentLeagueId");
         var leagueValue = await leagueCommand.ExecuteScalarAsync(cancellationToken);
         if (leagueValue is not string leagueId || string.IsNullOrWhiteSpace(leagueId))
         {
@@ -138,83 +123,7 @@ public sealed class TransactionsSyncService(
         IReadOnlyCollection<TransactionsModel> transactions,
         CancellationToken cancellationToken)
     {
-        const string sql = """
-            ;WITH TransactionPayload AS
-            (
-                SELECT
-                    TransactionId,
-                    Status,
-                    Type,
-                    MetadataJson,
-                    Created,
-                    SettingsJson,
-                    Leg,
-                    DraftPicksJson,
-                    Creator,
-                    AddsJson,
-                    DropsJson,
-                    ConsenterIdsJson,
-                    RosterIdsJson,
-                    StatusUpdated,
-                    WaiverBudgetJson
-                FROM OPENJSON(@TransactionsJson)
-                WITH
-                (
-                    TransactionId NVARCHAR(64) '$.transaction_id',
-                    Status NVARCHAR(50) '$.status',
-                    Type NVARCHAR(50) '$.type',
-                    MetadataJson NVARCHAR(MAX) '$.metadata' AS JSON,
-                    Created BIGINT '$.created',
-                    SettingsJson NVARCHAR(MAX) '$.settings' AS JSON,
-                    Leg INT '$.leg',
-                    DraftPicksJson NVARCHAR(MAX) '$.draft_picks' AS JSON,
-                    Creator NVARCHAR(64) '$.creator',
-                    AddsJson NVARCHAR(MAX) '$.adds' AS JSON,
-                    DropsJson NVARCHAR(MAX) '$.drops' AS JSON,
-                    ConsenterIdsJson NVARCHAR(MAX) '$.consenter_ids' AS JSON,
-                    RosterIdsJson NVARCHAR(MAX) '$.roster_ids' AS JSON,
-                    StatusUpdated BIGINT '$.status_updated',
-                    WaiverBudgetJson NVARCHAR(MAX) '$.waiver_budget' AS JSON
-                )
-            )
-            MERGE dbo.Transactions WITH (HOLDLOCK) AS target
-            USING TransactionPayload AS source
-                ON target.TransactionId = source.TransactionId
-            WHEN MATCHED THEN
-                UPDATE SET
-                    Status = source.Status,
-                    Type = source.Type,
-                    MetadataJson = source.MetadataJson,
-                    Created = source.Created,
-                    SettingsJson = source.SettingsJson,
-                    Leg = source.Leg,
-                    DraftPicksJson = source.DraftPicksJson,
-                    Creator = source.Creator,
-                    AddsJson = source.AddsJson,
-                    DropsJson = source.DropsJson,
-                    ConsenterIdsJson = source.ConsenterIdsJson,
-                    RosterIdsJson = source.RosterIdsJson,
-                    StatusUpdated = source.StatusUpdated,
-                    WaiverBudgetJson = source.WaiverBudgetJson,
-                    ModifiedDateUTC = SYSUTCDATETIME()
-            WHEN NOT MATCHED THEN
-                INSERT
-                (
-                    TransactionId, Status, Type, MetadataJson, Created, SettingsJson,
-                    Leg, DraftPicksJson, Creator, AddsJson, DropsJson, ConsenterIdsJson,
-                    RosterIdsJson, StatusUpdated, WaiverBudgetJson, ModifiedDateUTC
-                )
-                VALUES
-                (
-                    source.TransactionId, source.Status, source.Type, source.MetadataJson,
-                    source.Created, source.SettingsJson, source.Leg, source.DraftPicksJson,
-                    source.Creator, source.AddsJson, source.DropsJson, source.ConsenterIdsJson,
-                    source.RosterIdsJson, source.StatusUpdated, source.WaiverBudgetJson,
-                    SYSUTCDATETIME()
-                );
-            """;
-
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = StoredProcedureCommand.Create(connection, "dbo.UpsertTransactions");
         command.Parameters.Add("@TransactionsJson", System.Data.SqlDbType.NVarChar, -1).Value =
             JsonSerializer.Serialize(transactions);
         await command.ExecuteNonQueryAsync(cancellationToken);

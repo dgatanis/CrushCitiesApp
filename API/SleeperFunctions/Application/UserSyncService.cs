@@ -123,60 +123,8 @@ public sealed class UserSyncService(
         IReadOnlyCollection<UsersModel> users,
         CancellationToken cancellationToken)
     {
-        const string sql = """
-            ;WITH UserPayload AS
-            (
-                SELECT
-                    LeagueId,
-                    UserId,
-                    Avatar,
-                    DisplayName,
-                    IsBot,
-                    IsOwner,
-                    MetadataJson,
-                    SettingsJson
-                FROM OPENJSON(@UsersJson)
-                WITH
-                (
-                    LeagueId NVARCHAR(64) '$.league_id',
-                    UserId NVARCHAR(64) '$.user_id',
-                    Avatar NVARCHAR(500) '$.avatar',
-                    DisplayName NVARCHAR(200) '$.display_name',
-                    IsBot BIT '$.is_bot',
-                    IsOwner BIT '$.is_owner',
-                    MetadataJson NVARCHAR(MAX) '$.metadata' AS JSON,
-                    SettingsJson NVARCHAR(MAX) '$.settings' AS JSON
-                )
-            )
-            MERGE dbo.Users WITH (HOLDLOCK) AS target
-            USING UserPayload AS source
-                ON target.LeagueId = source.LeagueId
-                AND target.UserId = source.UserId
-            WHEN MATCHED THEN
-                UPDATE SET
-                    Avatar = source.Avatar,
-                    DisplayName = source.DisplayName,
-                    IsBot = source.IsBot,
-                    IsOwner = source.IsOwner,
-                    MetadataJson = source.MetadataJson,
-                    SettingsJson = source.SettingsJson,
-                    ModifiedDateUTC = SYSUTCDATETIME()
-            WHEN NOT MATCHED THEN
-                INSERT
-                (
-                    LeagueId, UserId, Avatar, DisplayName, IsBot, IsOwner,
-                    MetadataJson, SettingsJson, ModifiedDateUTC
-                )
-                VALUES
-                (
-                    source.LeagueId, source.UserId, source.Avatar, source.DisplayName,
-                    source.IsBot, source.IsOwner, source.MetadataJson, source.SettingsJson,
-                    SYSUTCDATETIME()
-                );
-            """;
-
         var json = JsonSerializer.Serialize(users);
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = StoredProcedureCommand.Create(connection, "dbo.UpsertUsers");
         command.Parameters.Add("@UsersJson", System.Data.SqlDbType.NVarChar, -1).Value = json;
         await command.ExecuteNonQueryAsync(cancellationToken);
     }

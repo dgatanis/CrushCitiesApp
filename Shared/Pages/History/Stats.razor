@@ -6,19 +6,16 @@
 @inject IStatsFunctionsAPI StatsFunctionsAPI
 @inject DataLookups DataLookups
 @inject PlayersLookups PlayersLookups
+@inject NavigationManager Navigation
+@inject NavigationManager Navigation
 
 
 <PageTitle>Stats | @Brand</PageTitle>
 
 
-<div class="d-flex justify-content-center">
-    <h1>Stats</h1>
-</div>
-
-
 @if (_isLoading)
 {
-    <div class="d-flex justify-content-center">
+    <div class="stats-loading">
         <Spinner Type="SpinnerType.Dots" Class="me-3" Color="SpinnerColor.Primary" Size="SpinnerSize.Large" />
     </div>
 }
@@ -28,11 +25,16 @@ else if (!string.IsNullOrWhiteSpace(_loadError))
 }
 else 
 {
-    <div class="container">
-        <div class="row justify-content-center g-4">
-            <div class="col-12 col-lg-6">
-                <div class="text-center mb-3 fs-4">Lowest Scoring Teams</div>
-                <table class="table table-sm table-bordered text-center align-middle stats-table">
+    <div class="stats-page">
+        <header class="stats-page-header">
+            <p class="stats-eyebrow">LEAGUE HISTORY</p>
+            <h1>Stats</h1>
+        </header>
+
+        <div class="stats-grid">
+            <div class="stats-panel">
+                <h2 class="stats-panel-title">Lowest Scoring Teams</h2>
+                <table class="table table-sm text-center align-middle stats-table">
                     <thead>
                         <tr>
                             <th>Team</th>
@@ -46,12 +48,26 @@ else
                             var seasonWeekText = !string.IsNullOrWhiteSpace(t.Season) || !string.IsNullOrWhiteSpace(t.Week)
                                 ? $"({(!string.IsNullOrWhiteSpace(t.Season) ? t.Season : "N/A")}{(!string.IsNullOrWhiteSpace(t.Season) && !string.IsNullOrWhiteSpace(t.Week) ? ", " : "")}{(!string.IsNullOrWhiteSpace(t.Week) ? $"Week {t.Week}" : "")})"
                                 : "";
-                            <tr>
+                            <tr class="@(HasMatchupReference(t) ? "stats-matchup-row" : null)"
+                                @onclick="() => NavigateToMatchup(t)">
                                 <td>
-                                    <span>@teamName</span>
-                                    @if (!string.IsNullOrWhiteSpace(seasonWeekText))
+                                    @if (HasMatchupReference(t))
                                     {
-                                        <span class="team-season-week">@seasonWeekText</span>
+                                        <a class="stats-record-link"
+                                           href="@BuildMatchupsUrl(t)"
+                                           @onclick:stopPropagation="true"
+                                           aria-label="View @teamName matchup for season @t.Season, week @t.Week">
+                                            <span>@teamName</span>
+                                            <span class="team-season-week">@seasonWeekText</span>
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span>@teamName</span>
+                                        @if (!string.IsNullOrWhiteSpace(seasonWeekText))
+                                        {
+                                            <span class="team-season-week">@seasonWeekText</span>
+                                        }
                                     }
                                 </td>
                                 <td>@t.Points</td>
@@ -62,9 +78,9 @@ else
             </div>
 
 
-            <div class="col-12 col-lg-6">
-                <div class="text-center mb-3 fs-4">Top Scoring Teams</div>
-                <table class="table table-sm table-bordered text-center align-middle stats-table">
+            <div class="stats-panel">
+                <h2 class="stats-panel-title">Top Scoring Teams</h2>
+                <table class="table table-sm text-center align-middle stats-table">
                     <thead>
                         <tr>
                             <th>Team</th>
@@ -78,12 +94,26 @@ else
                             var seasonWeekText = !string.IsNullOrWhiteSpace(t.Season) || !string.IsNullOrWhiteSpace(t.Week)
                                 ? $"({(!string.IsNullOrWhiteSpace(t.Season) ? t.Season : "N/A")}{(!string.IsNullOrWhiteSpace(t.Season) && !string.IsNullOrWhiteSpace(t.Week) ? ", " : "")}{(!string.IsNullOrWhiteSpace(t.Week) ? $"Week {t.Week}" : "")})"
                                 : "";
-                            <tr>
+                            <tr class="@(HasMatchupReference(t) ? "stats-matchup-row" : null)"
+                                @onclick="() => NavigateToMatchup(t)">
                                 <td>
-                                    <span>@teamName</span>
-                                    @if (!string.IsNullOrWhiteSpace(seasonWeekText))
+                                    @if (HasMatchupReference(t))
                                     {
-                                        <span class="team-season-week">@seasonWeekText</span>
+                                        <a class="stats-record-link"
+                                           href="@BuildMatchupsUrl(t)"
+                                           @onclick:stopPropagation="true"
+                                           aria-label="View @teamName matchup for season @t.Season, week @t.Week">
+                                            <span>@teamName</span>
+                                            <span class="team-season-week">@seasonWeekText</span>
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span>@teamName</span>
+                                        @if (!string.IsNullOrWhiteSpace(seasonWeekText))
+                                        {
+                                            <span class="team-season-week">@seasonWeekText</span>
+                                        }
                                     }
                                 </td>
                                 <td>@t.Points</td>
@@ -92,9 +122,9 @@ else
                     </tbody>
                 </table>
             </div>
-            <div class="col-12 col-lg-6">
-                <div class="text-center mb-3 fs-4">Lowest Scoring Starters</div>
-                <table class="table table-sm table-bordered text-center align-middle stats-table">
+            <div class="stats-panel">
+                <h2 class="stats-panel-title">Lowest Scoring Starters</h2>
+                <table class="table table-sm text-center align-middle stats-table">
                     <thead>
                         <tr>
                             <th>Team</th>
@@ -116,12 +146,26 @@ else
                                 var seasonWeekText = !string.IsNullOrWhiteSpace(t.Season) || !string.IsNullOrWhiteSpace(t.Week)
                                     ? $"({(!string.IsNullOrWhiteSpace(t.Season) ? t.Season : "N/A")}{(!string.IsNullOrWhiteSpace(t.Season) && !string.IsNullOrWhiteSpace(t.Week) ? ", " : "")}{(!string.IsNullOrWhiteSpace(t.Week) ? $"Week {t.Week}" : "")})"
                                     : "";
-                                <tr>
+                                <tr class="@(HasMatchupReference(t) ? "stats-matchup-row" : null)"
+                                    @onclick="() => NavigateToMatchup(t)">
                                     <td>
-                                        <span>@teamName</span>
-                                        @if (!string.IsNullOrWhiteSpace(seasonWeekText))
+                                        @if (HasMatchupReference(t))
                                         {
-                                            <span class="team-season-week">@seasonWeekText</span>
+                                            <a class="stats-record-link"
+                                               href="@BuildMatchupsUrl(t)"
+                                               @onclick:stopPropagation="true"
+                                               aria-label="View @teamName matchup for season @t.Season, week @t.Week">
+                                                <span>@teamName</span>
+                                                <span class="team-season-week">@seasonWeekText</span>
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <span>@teamName</span>
+                                            @if (!string.IsNullOrWhiteSpace(seasonWeekText))
+                                            {
+                                                <span class="team-season-week">@seasonWeekText</span>
+                                            }
                                         }
                                     </td>
                                     <td>@player.Firstname @player.Lastname</td>
@@ -133,9 +177,9 @@ else
                 </table>
             </div>
 
-            <div class="col-12 col-lg-6">
-                <div class="text-center mb-3 fs-4">Top Scoring Starters</div>
-                <table class="table table-sm table-bordered text-center align-middle stats-table">
+            <div class="stats-panel">
+                <h2 class="stats-panel-title">Top Scoring Starters</h2>
+                <table class="table table-sm text-center align-middle stats-table">
                     <thead>
                         <tr>
                             <th>Team</th>
@@ -157,12 +201,26 @@ else
                                 var seasonWeekText = !string.IsNullOrWhiteSpace(t.Season) || !string.IsNullOrWhiteSpace(t.Week)
                                     ? $"({(!string.IsNullOrWhiteSpace(t.Season) ? t.Season : "N/A")}{(!string.IsNullOrWhiteSpace(t.Season) && !string.IsNullOrWhiteSpace(t.Week) ? ", " : "")}{(!string.IsNullOrWhiteSpace(t.Week) ? $"Week {t.Week}" : "")})"
                                     : "";
-                                <tr>
+                                <tr class="@(HasMatchupReference(t) ? "stats-matchup-row" : null)"
+                                    @onclick="() => NavigateToMatchup(t)">
                                     <td>
-                                        <span>@teamName</span>
-                                        @if (!string.IsNullOrWhiteSpace(seasonWeekText))
+                                        @if (HasMatchupReference(t))
                                         {
-                                            <span class="team-season-week">@seasonWeekText</span>
+                                            <a class="stats-record-link"
+                                               href="@BuildMatchupsUrl(t)"
+                                               @onclick:stopPropagation="true"
+                                               aria-label="View @teamName matchup for season @t.Season, week @t.Week">
+                                                <span>@teamName</span>
+                                                <span class="team-season-week">@seasonWeekText</span>
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <span>@teamName</span>
+                                            @if (!string.IsNullOrWhiteSpace(seasonWeekText))
+                                            {
+                                                <span class="team-season-week">@seasonWeekText</span>
+                                            }
                                         }
                                     </td>
                                     <td>@player.Firstname @player.Lastname</td>
@@ -173,9 +231,12 @@ else
                     </tbody>
                 </table>
             </div>
-            <div class="col-12 col-lg-6">
-                <div class="text-center mb-3 fs-4">Most High-Scoring Weeks</div>
-                <table class="table table-sm table-bordered text-center align-middle stats-table">
+            <div class="stats-panel">
+                <div class="stats-panel-heading">
+                    <h2 class="stats-panel-title">Most High-Scoring Weeks</h2>
+                    <p class="stats-scope-note">Regular season only (playoffs excluded)</p>
+                </div>
+                <table class="table table-sm text-center align-middle stats-table">
                     <thead>
                         <tr>
                             <th>Team</th>
@@ -195,9 +256,12 @@ else
                     </tbody>
                 </table>
             </div>
-            <div class="col-12 col-lg-6">
-                <div class="text-center mb-3 fs-4">Most Low-Scoring Weeks</div>
-                <table class="table table-sm table-bordered text-center align-middle stats-table">
+            <div class="stats-panel">
+                <div class="stats-panel-heading">
+                    <h2 class="stats-panel-title">Most Low-Scoring Weeks</h2>
+                    <p class="stats-scope-note">Regular season only (playoffs excluded)</p>
+                </div>
+                <table class="table table-sm text-center align-middle stats-table">
                     <thead>
                         <tr>
                             <th>Team</th>
@@ -217,9 +281,9 @@ else
                     </tbody>
                 </table>
             </div>
-            <div class="col-12 col-lg-6">
-                <div class="text-center mb-3 fs-4">Largest Margins of Victory</div>
-                <table class="table table-sm table-bordered text-center align-middle stats-table">
+            <div class="stats-panel">
+                <h2 class="stats-panel-title">Largest Margins of Victory</h2>
+                <table class="table table-sm text-center align-middle stats-table">
                     <thead>
                         <tr>
                             <th>Team</th>
@@ -234,12 +298,26 @@ else
                             var seasonWeekText = !string.IsNullOrWhiteSpace(t.Season) || !string.IsNullOrWhiteSpace(t.Week)
                                 ? $"({(!string.IsNullOrWhiteSpace(t.Season) ? t.Season : "N/A")}{(!string.IsNullOrWhiteSpace(t.Season) && !string.IsNullOrWhiteSpace(t.Week) ? ", " : "")}{(!string.IsNullOrWhiteSpace(t.Week) ? $"Week {t.Week}" : "")})"
                                 : "";
-                            <tr>
+                            <tr class="@(HasMatchupReference(t) ? "stats-matchup-row" : null)"
+                                @onclick="() => NavigateToMatchup(t)">
                                 <td>
-                                    <span>@teamName</span>
-                                    @if (!string.IsNullOrWhiteSpace(seasonWeekText))
+                                    @if (HasMatchupReference(t))
                                     {
-                                        <span class="team-season-week">@seasonWeekText</span>
+                                        <a class="stats-record-link"
+                                           href="@BuildMatchupsUrl(t)"
+                                           @onclick:stopPropagation="true"
+                                           aria-label="View @teamName matchup for season @t.Season, week @t.Week">
+                                            <span>@teamName</span>
+                                            <span class="team-season-week">@seasonWeekText</span>
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span>@teamName</span>
+                                        @if (!string.IsNullOrWhiteSpace(seasonWeekText))
+                                        {
+                                            <span class="team-season-week">@seasonWeekText</span>
+                                        }
                                     }
                                 </td>
                                 <td>@kv.Value.ToString("F2")</td>
@@ -250,9 +328,9 @@ else
             </div>
 
 
-            <div class="col-12 col-lg-6">
-                <div class="text-center mb-3 fs-4">Tightest Margins of Victory</div>
-                <table class="table table-sm table-bordered text-center align-middle stats-table">
+            <div class="stats-panel">
+                <h2 class="stats-panel-title">Tightest Margins of Victory</h2>
+                <table class="table table-sm text-center align-middle stats-table">
                     <thead>
                         <tr>
                             <th>Team</th>
@@ -267,12 +345,26 @@ else
                             var seasonWeekText = !string.IsNullOrWhiteSpace(t.Season) || !string.IsNullOrWhiteSpace(t.Week)
                                 ? $"({(!string.IsNullOrWhiteSpace(t.Season) ? t.Season : "N/A")}{(!string.IsNullOrWhiteSpace(t.Season) && !string.IsNullOrWhiteSpace(t.Week) ? ", " : "")}{(!string.IsNullOrWhiteSpace(t.Week) ? $"Week {t.Week}" : "")})"
                                 : "";
-                            <tr>
+                            <tr class="@(HasMatchupReference(t) ? "stats-matchup-row" : null)"
+                                @onclick="() => NavigateToMatchup(t)">
                                 <td>
-                                    <span>@teamName</span>
-                                    @if (!string.IsNullOrWhiteSpace(seasonWeekText))
+                                    @if (HasMatchupReference(t))
                                     {
-                                        <span class="team-season-week">@seasonWeekText</span>
+                                        <a class="stats-record-link"
+                                           href="@BuildMatchupsUrl(t)"
+                                           @onclick:stopPropagation="true"
+                                           aria-label="View @teamName matchup for season @t.Season, week @t.Week">
+                                            <span>@teamName</span>
+                                            <span class="team-season-week">@seasonWeekText</span>
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span>@teamName</span>
+                                        @if (!string.IsNullOrWhiteSpace(seasonWeekText))
+                                        {
+                                            <span class="team-season-week">@seasonWeekText</span>
+                                        }
                                     }
                                 </td>
                                 <td>@kv.Value.ToString("F2")</td>
@@ -281,9 +373,12 @@ else
                     </tbody>
                 </table>
             </div>
-            <div class="col-12 col-lg-6">
-                <div class="text-center mb-3 fs-4">All-Time Records</div>
-                <table class="table table-sm table-bordered text-center align-middle stats-table">
+            <div class="stats-panel">
+                <div class="stats-panel-heading">
+                    <h2 class="stats-panel-title">All-Time Records</h2>
+                    <p class="stats-scope-note">Regular season only (playoffs excluded)</p>
+                </div>
+                <table class="table table-sm text-center align-middle stats-table">
                     <thead>
                         <tr>
                             <th>Team</th>
@@ -328,6 +423,21 @@ else
     private List<KeyValuePair<MatchupModel, double>> _largestMarginOfVictory = new();
     private List<KeyValuePair<MatchupModel, double>> _tightestMarginOfVictory = new();
     private string? _loadError;
+
+    private static bool HasMatchupReference(MatchupModel matchup) =>
+        !string.IsNullOrWhiteSpace(matchup.Season) &&
+        !string.IsNullOrWhiteSpace(matchup.Week);
+
+    private static string BuildMatchupsUrl(MatchupModel matchup) =>
+        $"/history/matchups?season={Uri.EscapeDataString(matchup.Season!)}&week={Uri.EscapeDataString(matchup.Week!)}&rosterId={matchup.RosterId}";
+
+    private void NavigateToMatchup(MatchupModel matchup)
+    {
+        if (HasMatchupReference(matchup))
+        {
+            Navigation.NavigateTo(BuildMatchupsUrl(matchup));
+        }
+    }
 
 
     protected override void OnInitialized()

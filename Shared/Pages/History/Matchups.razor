@@ -12,11 +12,10 @@
 
 <PageTitle>Matchups | @Brand</PageTitle>
 
-
-<div class="d-flex justify-content-center">
-    <h1>Matchups</h1>    
-</div>
-
+<header class="section-page-header">
+    <p class="section-page-eyebrow">LEAGUE HISTORY</p>
+    <h1>Matchups</h1>
+</header>
 
 @if (_isLoading)
 {
@@ -203,6 +202,15 @@ else
 
 
 @code {
+    [SupplyParameterFromQuery(Name = "season")]
+    public string? RequestedSeason { get; set; }
+
+    [SupplyParameterFromQuery(Name = "week")]
+    public string? RequestedWeek { get; set; }
+
+    [SupplyParameterFromQuery(Name = "rosterId")]
+    public int? RequestedRosterId { get; set; }
+
     [CascadingParameter(Name = "AppBrand")]
     public string? AppBrand { get; set; }
     private string Brand => string.IsNullOrWhiteSpace(AppBrand) ? "FFL" : AppBrand;
@@ -213,6 +221,7 @@ else
     private int _selectedRosterId1 = -1;
     private int _selectedRosterId2 = -1;
     private int _currentWeekIndex = 0;
+    private bool _ignoreRequestedWeek;
     private List<(string Season, string Week, List<MatchupModel> Matchups)> _weekPages = [];
     private Dictionary<string, SeasonRecord> _recordsBySeason = new();
     private NFLStateModel? _nflState;
@@ -223,6 +232,7 @@ else
 
     protected override void OnInitialized()
     {
+        _selectedRosterId1 = RequestedRosterId ?? -1;
         _isLoading = true;
         _ = LoadPageAsync();
     }
@@ -322,6 +332,18 @@ else
         if (_weekPages.Count == 0)
         {
             return 0;
+        }
+
+        if (!_ignoreRequestedWeek &&
+            !string.IsNullOrWhiteSpace(RequestedSeason) &&
+            !string.IsNullOrWhiteSpace(RequestedWeek))
+        {
+            var requestedWeekIndex = _weekPages.FindIndex(page =>
+                page.Season == RequestedSeason && page.Week == RequestedWeek);
+            if (requestedWeekIndex >= 0)
+            {
+                return requestedWeekIndex;
+            }
         }
 
         if (_nflState is not null &&
@@ -452,6 +474,7 @@ else
 
     private void ResetFilters()
     {
+        _ignoreRequestedWeek = true;
         _selectedRosterId1 = -1;
         _selectedRosterId2 = -1;
         _currentWeekIndex = 0;

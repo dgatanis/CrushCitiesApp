@@ -36,11 +36,7 @@ public sealed class LeaguesDataFunctions(
 
             var leagues = await ReadRowsAsync(
                 connection,
-                """
-                SELECT LeagueId, Name, PreviousLeagueId, Season, RosterPositionsJson, SettingsJson
-                FROM dbo.Leagues
-                ORDER BY TRY_CONVERT(INT, Season) DESC, LeagueId DESC;
-                """,
+                "dbo.GetLeagues",
                 reader => new LeagueModel
                 {
                     LeagueId = reader.GetString(0),
@@ -78,15 +74,7 @@ public sealed class LeaguesDataFunctions(
             await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
-            const string sql = """
-                SELECT TOP (1) Week, Leg, Season, SeasonType, LeagueSeason, PreviousSeason,
-                    SeasonStartDate, DisplayWeek, LeagueCreateSeason, SeasonHasScores
-                FROM dbo.NFLState
-                WHERE TRY_CONVERT(INT, Season) IS NOT NULL
-                ORDER BY TRY_CONVERT(INT, Season) DESC;
-                """;
-
-            await using var command = new SqlCommand(sql, connection);
+            await using var command = StoredProcedureCommand.Create(connection, "dbo.GetLatestNFLState");
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             if (!await reader.ReadAsync(cancellationToken))
             {
@@ -118,11 +106,11 @@ public sealed class LeaguesDataFunctions(
 
     private static async Task<List<T>> ReadRowsAsync<T>(
         SqlConnection connection,
-        string sql,
+        string procedureName,
         Func<SqlDataReader, T> map,
         CancellationToken cancellationToken)
     {
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = StoredProcedureCommand.Create(connection, procedureName);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
         var rows = new List<T>();

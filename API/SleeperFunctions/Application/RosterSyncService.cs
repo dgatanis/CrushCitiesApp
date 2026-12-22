@@ -101,63 +101,8 @@ public sealed class RosterSyncService(
         IReadOnlyCollection<RostersModel> rosters,
         CancellationToken cancellationToken)
     {
-        const string sql = """
-            ;WITH RosterPayload AS
-            (
-                SELECT
-                    LeagueId,
-                    RosterId,
-                    StartersJson,
-                    SettingsJson,
-                    ReserveJson,
-                    PlayersJson,
-                    OwnerId,
-                    TaxiJson,
-                    MetadataJson
-                FROM OPENJSON(@RostersJson)
-                WITH
-                (
-                    LeagueId NVARCHAR(64) '$.league_id',
-                    RosterId INT '$.roster_id',
-                    StartersJson NVARCHAR(MAX) '$.starters' AS JSON,
-                    SettingsJson NVARCHAR(MAX) '$.settings' AS JSON,
-                    ReserveJson NVARCHAR(MAX) '$.reserve' AS JSON,
-                    PlayersJson NVARCHAR(MAX) '$.players' AS JSON,
-                    OwnerId NVARCHAR(64) '$.owner_id',
-                    TaxiJson NVARCHAR(MAX) '$.taxi' AS JSON,
-                    MetadataJson NVARCHAR(MAX) '$.metadata' AS JSON
-                )
-            )
-            MERGE dbo.Rosters WITH (HOLDLOCK) AS target
-            USING RosterPayload AS source
-                ON target.LeagueId = source.LeagueId
-                AND target.RosterId = source.RosterId
-            WHEN MATCHED THEN
-                UPDATE SET
-                    StartersJson = source.StartersJson,
-                    SettingsJson = source.SettingsJson,
-                    ReserveJson = source.ReserveJson,
-                    PlayersJson = source.PlayersJson,
-                    OwnerId = source.OwnerId,
-                    TaxiJson = source.TaxiJson,
-                    MetadataJson = source.MetadataJson,
-                    ModifiedDateUTC = SYSUTCDATETIME()
-            WHEN NOT MATCHED THEN
-                INSERT
-                (
-                    LeagueId, RosterId, StartersJson, SettingsJson, ReserveJson,
-                    PlayersJson, OwnerId, TaxiJson, MetadataJson, ModifiedDateUTC
-                )
-                VALUES
-                (
-                    source.LeagueId, source.RosterId, source.StartersJson, source.SettingsJson,
-                    source.ReserveJson, source.PlayersJson, source.OwnerId,
-                    source.TaxiJson, source.MetadataJson, SYSUTCDATETIME()
-                );
-            """;
-
         var json = JsonSerializer.Serialize(rosters);
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = StoredProcedureCommand.Create(connection, "dbo.UpsertRosters");
         command.Parameters.Add("@RostersJson", System.Data.SqlDbType.NVarChar, -1).Value = json;
         await command.ExecuteNonQueryAsync(cancellationToken);
     }

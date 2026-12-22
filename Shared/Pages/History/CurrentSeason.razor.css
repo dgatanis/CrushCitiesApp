@@ -1,3 +1,30 @@
+.section-page-header {
+    width: min(100% - 2rem, 1120px);
+    margin: 1rem auto 1.5rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid rgb(255 255 255 / 10%);
+}
+
+.section-page-eyebrow {
+    margin: 0 0 .45rem;
+    color: #b28719;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .16em;
+}
+
+.section-page-header h1 {
+    margin: 0;
+    color: inherit;
+    font-family: 'F1';
+    font-size: clamp(1.8rem, 5vw, 2.7rem);
+}
+
+.section-page-description {
+    margin: .55rem 0 0;
+    color: rgb(230 233 238 / 65%);
+}
+
 .current-season-table-wrap {
     width: min(720px, 100%);
     margin-top: 1rem;
@@ -27,15 +54,15 @@
 }
 
 .current-season-table {
-    background: var(--dark-background) !important;
-    color: #e7e7e7;
+    background: #05090f !important;
+    color: #dce3eb;
     border-radius: 1rem;
-    box-shadow: var(--box-shadow) !important;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 18%) !important;
     overflow: hidden;
     border-spacing: 0;
     border-collapse: separate;
     border: 1px solid;
-    border-color: var(--border-medium) !important;
+    border-color: #263241 !important;
 }
 
 .current-season-table thead th,
@@ -46,8 +73,21 @@
     padding: 0.8rem 0.9rem;
 }
 
-.current-season-table tbody tr:nth-child(odd) td {
-    background: rgba(255, 255, 255, 0.02);
+.current-season-table thead th {
+    background: #0b121b;
+    color: #b9c7d5;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.current-season-table:not(.current-season-standings) tbody tr + tr td {
+    border-top: 1px solid #202b38;
+}
+
+.current-season-table tbody tr:hover td {
+    background: #0c151f;
 }
 
 .current-season-standings .rank-col {
@@ -57,59 +97,69 @@
     color: color-mix(in oklab, var(--added) calc(100% - var(--rank-pct, 0%)), var(--dropped) var(--rank-pct, 0%));
 }
 
+.current-season-standings {
+    table-layout: fixed;
+}
+
 .team-cell {
-    display: flex;
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr);
+    grid-template-rows: auto auto;
     align-items: center;
-    gap: 0.6rem;
-    flex-wrap: wrap;
+    gap: .25rem .75rem;
+    min-width: 0;
 }
 
 .team-name {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    overflow: hidden;
     font-size: .9rem;
     font-weight: 700;
     color: #ffffff;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .team-meta {
+    grid-column: 2;
+    grid-row: 2;
     font-size: 0.85rem;
-    color: #b9b9b9;
+    color: #aab7c5;
     display: flex;
     align-items: center;
     gap: 0.35rem;
     flex-wrap: wrap;
+    min-width: 0;
+    row-gap: .15rem;
 }
 
 .team-meta .meta-label {
     text-transform: uppercase;
     font-size: 0.7rem;
     letter-spacing: 0.08em;
-    color: #8c8c8c;
+    color: #8190a0;
 }
 
 .team-meta .meta-value {
     font-weight: 600;
-    color: #e3e3e3;
+    color: #d5dee7;
 }
 
 .team-meta .meta-sep {
-    color: #6a6a6a;
+    color: #5f6c7a;
 }
 
 .owner-avatar {
+    grid-column: 1;
+    grid-row: 1 / 3;
     width: 34px;
     height: 34px;
     object-fit: cover;
 }
 
 @media (min-width: 576px) {
-    .team-cell {
-        flex-direction: row;
-        align-items: baseline;
-        gap: 0.75rem;
-        flex-wrap: wrap;
-    }
-
     .owner-avatar {
         width: 44px;
         height: 44px;
@@ -119,7 +169,4 @@
         font-size: 1rem;
     }
 
-    .team-meta {
-        margin-top: 0;
-    }
 }

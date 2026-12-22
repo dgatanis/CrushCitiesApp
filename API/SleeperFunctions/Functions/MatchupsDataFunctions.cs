@@ -34,29 +34,7 @@ public sealed class MatchupsDataFunctions(
             await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
-            const string sql = """
-                SELECT
-                    LeagueId,
-                    Season,
-                    Week,
-                    RosterId,
-                    Points,
-                    PlayersJson,
-                    CustomPoints,
-                    MatchupId,
-                    StartersJson,
-                    StartersPointsJson,
-                    PlayersPointsJson
-                FROM dbo.StatsRelevantMatchups
-                ORDER BY
-                    TRY_CONVERT(INT, Season) DESC,
-                    TRY_CONVERT(INT, Week) DESC,
-                    LeagueId,
-                    MatchupId,
-                    RosterId;
-                """;
-
-            await using var command = new SqlCommand(sql, connection);
+            await using var command = StoredProcedureCommand.Create(connection, "dbo.GetStatsRelevantMatchups");
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             var matchups = new List<MatchupModel>();
 

@@ -1,3 +1,30 @@
+.section-page-header {
+    width: min(100% - 2rem, 1120px);
+    margin: 1rem auto 1.5rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid rgb(255 255 255 / 10%);
+}
+
+.section-page-eyebrow {
+    margin: 0 0 .45rem;
+    color: #b28719;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .16em;
+}
+
+.section-page-header h1 {
+    margin: 0;
+    color: inherit;
+    font-family: 'F1';
+    font-size: clamp(1.8rem, 5vw, 2.7rem);
+}
+
+.section-page-description {
+    margin: .55rem 0 0;
+    color: rgb(230 233 238 / 65%);
+}
+
 .pick-container {
     height: 8rem;
     background: transparent;

@@ -107,15 +107,7 @@ public sealed class MatchupsSyncService(
 
         await using var connection = new SqlConnection(connectionString);
         await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
-
-        const string stateSql = """
-            SELECT TOP (1) Season, Week
-            FROM dbo.NFLState
-            WHERE TRY_CONVERT(INT, Season) IS NOT NULL
-            ORDER BY TRY_CONVERT(INT, Season) DESC;
-            """;
-
-        await using var stateCommand = new SqlCommand(stateSql, connection);
+        await using var stateCommand = StoredProcedureCommand.Create(connection, "dbo.GetLatestNFLStateSeasonAndWeek");
         await using var stateReader = await stateCommand.ExecuteReaderAsync(cancellationToken);
         if (!await stateReader.ReadAsync(cancellationToken))
         {
@@ -132,70 +124,7 @@ public sealed class MatchupsSyncService(
         IReadOnlyCollection<MatchupModel> matchups,
         CancellationToken cancellationToken)
     {
-        const string sql = """
-            ;WITH MatchupPayload AS
-            (
-                SELECT
-                    LeagueId,
-                    Season,
-                    Week,
-                    RosterId,
-                    Points,
-                    PlayersJson,
-                    CustomPoints,
-                    MatchupId,
-                    StartersJson,
-                    StartersPointsJson,
-                    PlayersPointsJson
-                FROM OPENJSON(@MatchupsJson)
-                WITH
-                (
-                    LeagueId NVARCHAR(64) '$.LeagueId',
-                    Season NVARCHAR(20) '$.Season',
-                    Week NVARCHAR(10) '$.Week',
-                    RosterId INT '$.roster_id',
-                    Points FLOAT '$.points',
-                    PlayersJson NVARCHAR(MAX) '$.players' AS JSON,
-                    CustomPoints FLOAT '$.custom_points',
-                    MatchupId INT '$.matchup_id',
-                    StartersJson NVARCHAR(MAX) '$.starters' AS JSON,
-                    StartersPointsJson NVARCHAR(MAX) '$.starters_points' AS JSON,
-                    PlayersPointsJson NVARCHAR(MAX) '$.players_points' AS JSON
-                )
-            )
-            MERGE dbo.Matchups WITH (HOLDLOCK) AS target
-            USING MatchupPayload AS source
-                ON target.LeagueId = source.LeagueId
-                AND target.Season = source.Season
-                AND target.Week = source.Week
-                AND target.RosterId = source.RosterId
-            WHEN MATCHED THEN
-                UPDATE SET
-                    Points = source.Points,
-                    PlayersJson = source.PlayersJson,
-                    CustomPoints = source.CustomPoints,
-                    MatchupId = source.MatchupId,
-                    StartersJson = source.StartersJson,
-                    StartersPointsJson = source.StartersPointsJson,
-                    PlayersPointsJson = source.PlayersPointsJson,
-                    ModifiedDateUTC = SYSUTCDATETIME()
-            WHEN NOT MATCHED THEN
-                INSERT
-                (
-                    LeagueId, Season, Week, RosterId, Points, PlayersJson,
-                    CustomPoints, MatchupId, StartersJson, StartersPointsJson,
-                    PlayersPointsJson, ModifiedDateUTC
-                )
-                VALUES
-                (
-                    source.LeagueId, source.Season, source.Week, source.RosterId,
-                    source.Points, source.PlayersJson, source.CustomPoints,
-                    source.MatchupId, source.StartersJson, source.StartersPointsJson,
-                    source.PlayersPointsJson, SYSUTCDATETIME()
-                );
-            """;
-
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = StoredProcedureCommand.Create(connection, "dbo.UpsertMatchups");
         command.Parameters.Add("@MatchupsJson", System.Data.SqlDbType.NVarChar, -1).Value =
             JsonSerializer.Serialize(matchups);
         await command.ExecuteNonQueryAsync(cancellationToken);

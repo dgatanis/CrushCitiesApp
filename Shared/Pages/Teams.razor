@@ -16,20 +16,21 @@
 
 <PageTitle>Teams | @Brand</PageTitle>
 
-<div class="d-flex justify-content-center">
-    <h1>Teams</h1> 
-</div>
-
 @if (_isLoading)
 {
-    <div class="d-flex justify-content-center">
-        <Spinner Type="SpinnerType.Dots" Class="me-3" Color="SpinnerColor.Primary" Size="SpinnerSize.Large" />
+    <div class="teams-loading">
+        <Spinner Type="SpinnerType.Dots" Color="SpinnerColor.Primary" Size="SpinnerSize.Large" />
     </div>
 }
 else
 {
     <div class="teams-page-container">
-        <div class="row g-4 justify-content-center align-items-start gap-4">
+        <header class="teams-page-header">
+            <p class="teams-eyebrow">LEAGUE OVERVIEW</p>
+            <h1>Teams</h1>
+        </header>
+
+        <div class="teams-grid">
         @foreach (var roster in _rosters ?? [])
         {
             var statsCollapseId = $"teamStatsCollapse_{roster.RosterId}";
@@ -65,17 +66,17 @@ else
                 : DataLookups.GetTeamName(mostWinsAgainstRosterId);
             var ownerImage = DataLookups.GetOwnerAvatar(roster.OwnerId);
 
-            <div class="col-12 col-sm-10 col-md-8 col-lg-6 col-xl-5 d-flex">
-                <div class="card shadow-sm common-container h-100 w-100">
-                    <div class="card-body">
-                        <button class="stats-team-toggle w-100" type="button" data-bs-toggle="collapse" data-bs-target="@($"#{statsCollapseId}")" aria-expanded="false" aria-controls="@statsCollapseId">
-                            <span class="team-hint">Click to open team details</span>
-                            <div class="d-flex flex-md-row justify-content-center align-items-md-center gap-2 mt-3">
-                                <div class="d-flex align-items-center gap-2">
-                                    <img class="owner-avatar" src=@ownerImage>
-                                    <div class="h5 mb-0 team-name">@teamName</div>
-                                </div>
-                            </div>
+            <article class="team-card">
+                <div class="team-card-body">
+                        <button class="stats-team-toggle" type="button" data-bs-toggle="collapse" data-bs-target="@($"#{statsCollapseId}")" aria-expanded="false" aria-controls="@statsCollapseId">
+                            <span class="team-identity">
+                                <img class="owner-avatar" src="@ownerImage" alt="Owner avatar for @teamName" />
+                                <span class="team-name-block">
+                                    <span class="team-name">@teamName</span>
+                                    <span class="team-hint">View team details</span>
+                                </span>
+                            </span>
+                            <span class="team-toggle-icon" aria-hidden="true">+</span>
                         </button>
 
                         <div id="@statsCollapseId" class="collapse" data-bs-parent="@($"#{statsCollapseId}")">
@@ -142,41 +143,47 @@ else
                             </div>
                             </div>
                         </div>
-                        <div class="d-flex justify-content-center w-100 mt-4">
-                            <RadzenChart Style="width: 100%; max-width: 100%;">
+                        <div class="team-chart">
+                            <div class="team-chart-title">Roster Composition</div>
+                            <RadzenChart Style="width: 100%; height: 220px;">
                                 <RadzenLegend Visible="false" />
                                 <RadzenPieSeries Data="@GetRosterPlayerCounts(roster.Players!)" Title="Amount" CategoryProperty="Position" ValueProperty="Count" ShowTooltipOnLegend="true" Radius="80" Fills="@pieColors" >
                                 </RadzenPieSeries>
                             </RadzenChart>
                         </div>
-                    </div>
                 </div>
-            </div>
+            </article>
         }
         </div>
-    </div>
-    <div class="container-fluid d-flex justify-content-center mt-3">
-        <span style="font-size:1.2rem;">End of Regular Seasons Rankings</span>
-    </div>
-    <div class="container-fluid d-flex justify-content-start w-100 mt-4 chart-scroll">
-        <RadzenChart class="line-chart" Style="width: 100%; min-width: 900px; height: 380px;">
-            <RadzenValueAxis Min="@_maxRank" Max="1" />
-            <RadzenCategoryAxis Padding="2" />
-            <RadzenChartTooltipOptions Visible="true" Shared="true" />
-            
-            @foreach (var series in _endOfSeasonSeries)
-            {
-                <RadzenLineSeries Data="@series.Points"
-                                  CategoryProperty="Season"
-                                  ValueProperty="Rank"
-                                  Title="@series.Name"
-                                  Stroke="@series.Color"
-                                  StrokeWidth="3">
-                    <RadzenMarkers MarkerType="MarkerType.Circle" Visible="true"/>
-                    <RadzenSeriesDataLabels Visible="true" OffsetY="2" />
-                </RadzenLineSeries>
-            }
-        </RadzenChart>
+        <section class="team-rankings-section">
+            <header class="team-rankings-header">
+                <div>
+                    <p class="teams-eyebrow">SEASON BY SEASON</p>
+                    <h2>End of Regular Season Rankings</h2>
+                </div>
+                <p>Scroll horizontally to compare each team's finish across seasons.</p>
+            </header>
+            <div class="chart-scroll team-rankings-chart">
+                <RadzenChart class="line-chart" Style="width: 100%; min-width: 900px; height: 380px;">
+                    <RadzenValueAxis Min="@_maxRank" Max="1" />
+                    <RadzenCategoryAxis Padding="2" />
+                    <RadzenChartTooltipOptions Visible="true" Shared="true" />
+                    
+                    @foreach (var series in _endOfSeasonSeries)
+                    {
+                        <RadzenLineSeries Data="@series.Points"
+                                          CategoryProperty="Season"
+                                          ValueProperty="Rank"
+                                          Title="@series.Name"
+                                          Stroke="@series.Color"
+                                          StrokeWidth="3">
+                            <RadzenMarkers MarkerType="MarkerType.Circle" Visible="true"/>
+                            <RadzenSeriesDataLabels Visible="true" OffsetY="2" />
+                        </RadzenLineSeries>
+                    }
+                </RadzenChart>
+            </div>
+        </section>
     </div>
 }
 

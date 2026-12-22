@@ -36,14 +36,7 @@ public sealed class UsersDataFunctions(
             await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
-            const string sql = """
-                SELECT LeagueId, UserId, Avatar, DisplayName, IsBot, IsOwner, MetadataJson, SettingsJson
-                FROM dbo.Users
-                WHERE LeagueId = @LeagueId
-                ORDER BY UserId;
-                """;
-
-            await using var command = new SqlCommand(sql, connection);
+            await using var command = StoredProcedureCommand.Create(connection, "dbo.GetUsersByLeague");
             command.Parameters.Add("@LeagueId", System.Data.SqlDbType.NVarChar, 64).Value = leagueId;
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 

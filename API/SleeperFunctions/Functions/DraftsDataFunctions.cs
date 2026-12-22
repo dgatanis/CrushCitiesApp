@@ -36,13 +36,7 @@ public sealed class DraftsDataFunctions(
 
             var drafts = await ReadRowsAsync(
                 connection,
-                """
-                SELECT DraftId, Created, CreatorsJson, DraftOrderJson, LastMessageId,
-                    LastMessageTime, LastPickedJson, LeagueId, MetadataJson, Season,
-                    SeasonType, SettingsJson, Sport, StartTime, Status, Type
-                FROM dbo.Drafts
-                ORDER BY TRY_CONVERT(INT, Season) DESC, Created DESC, DraftId;
-                """,
+                "dbo.GetDrafts",
                 reader => new DraftsModel
                 {
                     DraftId = reader.GetString(0),
@@ -66,12 +60,7 @@ public sealed class DraftsDataFunctions(
 
             var draftPicks = await ReadRowsAsync(
                 connection,
-                """
-                SELECT DraftId, DraftSlot, IsKeeperJson, MetadataJson, PickNo, PickedBy,
-                    PlayerId, ReactionsJson, RosterId, Round, OriginalPickOwner
-                FROM dbo.DraftPicks
-                ORDER BY DraftId, PickNo;
-                """,
+                "dbo.GetDraftPicks",
                 reader => new DraftPicksModel
                 {
                     DraftId = reader.GetString(0),
@@ -103,11 +92,11 @@ public sealed class DraftsDataFunctions(
 
     private static async Task<List<T>> ReadRowsAsync<T>(
         SqlConnection connection,
-        string sql,
+        string procedureName,
         Func<SqlDataReader, T> map,
         CancellationToken cancellationToken)
     {
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = StoredProcedureCommand.Create(connection, procedureName);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
         var rows = new List<T>();

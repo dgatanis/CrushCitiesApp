@@ -82,67 +82,8 @@ public sealed class NFLStateSyncService(
         NFLStateModel state,
         CancellationToken cancellationToken)
     {
-        const string sql = """
-            MERGE dbo.NFLState WITH (HOLDLOCK) AS target
-            USING
-            (
-                SELECT
-                    Season,
-                    Week,
-                    Leg,
-                    SeasonType,
-                    LeagueSeason,
-                    PreviousSeason,
-                    SeasonStartDate,
-                    DisplayWeek,
-                    LeagueCreateSeason,
-                    SeasonHasScores
-                FROM OPENJSON(@StateJson)
-                WITH
-                (
-                    Season NVARCHAR(20) '$.season',
-                    Week INT '$.week',
-                    Leg INT '$.leg',
-                    SeasonType NVARCHAR(50) '$.season_type',
-                    LeagueSeason NVARCHAR(20) '$.league_season',
-                    PreviousSeason NVARCHAR(20) '$.previous_season',
-                    SeasonStartDate NVARCHAR(50) '$.season_start_date',
-                    DisplayWeek INT '$.display_week',
-                    LeagueCreateSeason NVARCHAR(20) '$.league_create_season',
-                    SeasonHasScores BIT '$.season_has_scores'
-                )
-            ) AS source
-                ON target.Season = source.Season
-            WHEN MATCHED THEN
-                UPDATE SET
-                    Week = source.Week,
-                    Leg = source.Leg,
-                    SeasonType = source.SeasonType,
-                    LeagueSeason = source.LeagueSeason,
-                    PreviousSeason = source.PreviousSeason,
-                    SeasonStartDate = source.SeasonStartDate,
-                    DisplayWeek = source.DisplayWeek,
-                    LeagueCreateSeason = source.LeagueCreateSeason,
-                    SeasonHasScores = source.SeasonHasScores,
-                    ModifiedDateUTC = SYSUTCDATETIME()
-            WHEN NOT MATCHED THEN
-                INSERT
-                (
-                    Season, Week, Leg, SeasonType, LeagueSeason, PreviousSeason,
-                    SeasonStartDate, DisplayWeek, LeagueCreateSeason, SeasonHasScores,
-                    ModifiedDateUTC
-                )
-                VALUES
-                (
-                    source.Season, source.Week, source.Leg, source.SeasonType,
-                    source.LeagueSeason, source.PreviousSeason, source.SeasonStartDate,
-                    source.DisplayWeek, source.LeagueCreateSeason, source.SeasonHasScores,
-                    SYSUTCDATETIME()
-                );
-            """;
-
         var json = JsonSerializer.Serialize(state);
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = StoredProcedureCommand.Create(connection, "dbo.UpsertNFLState");
         command.Parameters.Add("@StateJson", System.Data.SqlDbType.NVarChar, -1).Value = json;
         await command.ExecuteNonQueryAsync(cancellationToken);
     }

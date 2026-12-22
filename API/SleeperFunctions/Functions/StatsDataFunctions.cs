@@ -38,11 +38,7 @@ public sealed class StatsDataFunctions(
             {
                 LowestScoringTeams = await ReadRowsAsync(
                     connection,
-                    """
-                    SELECT LeagueId, Season, Week, RosterId, OwnerId, Points
-                    FROM dbo.Stats_LowestScoringTeams
-                    ORDER BY Points ASC, Season DESC, TRY_CONVERT(INT, Week) DESC, RosterId;
-                    """,
+                    "dbo.GetStatsLowestScoringTeams",
                     reader => new StatsTeamResultModel
                     {
                         LeagueId = reader.GetString(0),
@@ -55,11 +51,7 @@ public sealed class StatsDataFunctions(
                     cancellationToken),
                 TopScoringTeams = await ReadRowsAsync(
                     connection,
-                    """
-                    SELECT LeagueId, Season, Week, RosterId, OwnerId, Points
-                    FROM dbo.Stats_TopScoringTeams
-                    ORDER BY Points DESC, Season DESC, TRY_CONVERT(INT, Week) DESC, RosterId;
-                    """,
+                    "dbo.GetStatsTopScoringTeams",
                     reader => new StatsTeamResultModel
                     {
                         LeagueId = reader.GetString(0),
@@ -72,11 +64,7 @@ public sealed class StatsDataFunctions(
                     cancellationToken),
                 LowestScoringStarters = await ReadRowsAsync(
                     connection,
-                    """
-                    SELECT LeagueId, Season, Week, RosterId, OwnerId, PlayerId, Points
-                    FROM dbo.Stats_LowestScoringStarters
-                    ORDER BY Points ASC, Season DESC, TRY_CONVERT(INT, Week) DESC, RosterId;
-                    """,
+                    "dbo.GetStatsLowestScoringStarters",
                     reader => new StatsStarterResultModel
                     {
                         LeagueId = reader.GetString(0),
@@ -90,11 +78,7 @@ public sealed class StatsDataFunctions(
                     cancellationToken),
                 TopScoringStarters = await ReadRowsAsync(
                     connection,
-                    """
-                    SELECT LeagueId, Season, Week, RosterId, OwnerId, PlayerId, Points
-                    FROM dbo.Stats_TopScoringStarters
-                    ORDER BY Points DESC, Season DESC, TRY_CONVERT(INT, Week) DESC, RosterId;
-                    """,
+                    "dbo.GetStatsTopScoringStarters",
                     reader => new StatsStarterResultModel
                     {
                         LeagueId = reader.GetString(0),
@@ -108,11 +92,7 @@ public sealed class StatsDataFunctions(
                     cancellationToken),
                 MostLowScoringWeeks = await ReadRowsAsync(
                     connection,
-                    """
-                    SELECT RosterId, OwnerId, LowScoringWeeks
-                    FROM dbo.Stats_MostLowScoringWeeks
-                    ORDER BY LowScoringWeeks DESC, RosterId;
-                    """,
+                    "dbo.GetStatsMostLowScoringWeeks",
                     reader => new StatsWeekCountResultModel
                     {
                         RosterId = reader.GetInt32(0),
@@ -122,11 +102,7 @@ public sealed class StatsDataFunctions(
                     cancellationToken),
                 MostHighScoringWeeks = await ReadRowsAsync(
                     connection,
-                    """
-                    SELECT RosterId, OwnerId, HighScoringWeeks
-                    FROM dbo.Stats_MostHighScoringWeeks
-                    ORDER BY HighScoringWeeks DESC, RosterId;
-                    """,
+                    "dbo.GetStatsMostHighScoringWeeks",
                     reader => new StatsWeekCountResultModel
                     {
                         RosterId = reader.GetInt32(0),
@@ -136,11 +112,7 @@ public sealed class StatsDataFunctions(
                     cancellationToken),
                 LargestMarginsVictory = await ReadRowsAsync(
                     connection,
-                    """
-                    SELECT LeagueId, Season, Week, RosterId, OwnerId, Points, MatchupId, Margin
-                    FROM dbo.Stats_LargestMarginsVictory
-                    ORDER BY Margin DESC, Season DESC, TRY_CONVERT(INT, Week) DESC, RosterId;
-                    """,
+                    "dbo.GetStatsLargestMarginsVictory",
                     reader => new StatsMarginResultModel
                     {
                         LeagueId = reader.GetString(0),
@@ -155,11 +127,7 @@ public sealed class StatsDataFunctions(
                     cancellationToken),
                 TightestMarginsVictory = await ReadRowsAsync(
                     connection,
-                    """
-                    SELECT LeagueId, Season, Week, RosterId, OwnerId, Points, MatchupId, Margin
-                    FROM dbo.Stats_TightestMarginsVictory
-                    ORDER BY Margin ASC, Season DESC, TRY_CONVERT(INT, Week) DESC, RosterId;
-                    """,
+                    "dbo.GetStatsTightestMarginsVictory",
                     reader => new StatsMarginResultModel
                     {
                         LeagueId = reader.GetString(0),
@@ -174,11 +142,7 @@ public sealed class StatsDataFunctions(
                     cancellationToken),
                 AllTimeRecords = await ReadRowsAsync(
                     connection,
-                    """
-                    SELECT RosterId, OwnerId, Wins, Losses, Ties
-                    FROM dbo.Stats_AllTimeRecords
-                    ORDER BY Wins DESC, RosterId;
-                    """,
+                    "dbo.GetStatsAllTimeRecords",
                     reader => new StatsAllTimeRecordResultModel
                     {
                         RosterId = reader.GetInt32(0),
@@ -218,11 +182,7 @@ public sealed class StatsDataFunctions(
 
             var records = await ReadRowsAsync(
                 connection,
-                """
-                SELECT Season, Week, RosterId, Wins, Losses, Ties, PointsFor
-                FROM dbo.Stats_SeasonByRecord
-                ORDER BY Season DESC, Week DESC, RosterId;
-                """,
+                "dbo.GetStatsSeasonByRecord",
                 reader => new StatsSeasonByRecordResultModel
                 {
                     Season = reader.GetString(0),
@@ -263,13 +223,7 @@ public sealed class StatsDataFunctions(
 
             var trades = await ReadRowsAsync(
                 connection,
-                """
-                SELECT ConsenterIdsJson
-                FROM dbo.Transactions
-                WHERE Type = N'trade'
-                    AND ConsenterIdsJson IS NOT NULL
-                ORDER BY Created;
-                """,
+                "dbo.GetTradeParticipantsForStats",
                 reader => new StatsTradeResultModel
                 {
                     ConsenterIds = DeserializeJson<List<int>>(reader, 0) ?? []
@@ -304,12 +258,7 @@ public sealed class StatsDataFunctions(
 
             var brackets = await ReadRowsAsync(
                 connection,
-                """
-                SELECT Season, PlacementGame, Round, LoserId, WinnerId, Team1, Team2
-                FROM dbo.PlayoffBrackets
-                WHERE BracketType = N'Winners'
-                ORDER BY TRY_CONVERT(INT, Season), Round, MatchId;
-                """,
+                "dbo.GetPlayoffBracketsForStats",
                 reader => new StatsPlayoffBracketResultModel
                 {
                     Season = reader.GetString(0),
@@ -333,11 +282,11 @@ public sealed class StatsDataFunctions(
 
     private static async Task<List<T>> ReadRowsAsync<T>(
         SqlConnection connection,
-        string sql,
+        string procedureName,
         Func<SqlDataReader, T> map,
         CancellationToken cancellationToken)
     {
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = StoredProcedureCommand.Create(connection, procedureName);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
         var rows = new List<T>();
