@@ -8,44 +8,60 @@
 
 <PageTitle>Home | @Brand</PageTitle>
 
-<div class="d-flex justify-content-center">
-    <div class="brand-container">
+<div class="home-page">
+    <header class="home-header">
+        <p class="home-eyebrow">DYNASTY FANTASY FOOTBALL</p>
         <h1>@Brand</h1>
-    </div>  
-</div>
+        <p>Established in 2020</p>
+    </header>
 
-@if (_isLoading)
-{
-    <div class="d-flex justify-content-center">
-        <Spinner Type="SpinnerType.Dots" Class="me-3" Color="SpinnerColor.Primary" Size="SpinnerSize.Large" />
-    </div>
-}
-else
-{
-    <div class="welcome-container">
-        <p class="welcome-text">
-            Welcome to the @Brand.ToString().Replace("FFL", "") dynasty fantasy football league, founded in the summer of 2020. 
-            This league is comprised of 10 members who dream of bringing home a jersey of their choice, each and every year. 
-            However, some owners' dreams are just that, dreams. At the conclusion of the season, the champion is given the 
-            opportunity to select our new destination to draft rookies that will almost certainly become future waiver additions 
-            for someone else. Luck? Skill? Who cares. The only thing that matters is: Don't. Finish. Last.
-        </p>
-    </div>  
-    <div class="d-flex justify-content-center">
-        <div class="teams-container gap-4 justify-content-center">
-            @foreach (var roster in DataLookups.Rosters)
-            {
-                @if (!string.IsNullOrWhiteSpace(roster.OwnerId))
-                {
-                    <button type="button" title="View Roster" class="btn btn-outline-secondary common-container border-3" @onclick="@(() => Nav.NavigateTo($"/rosters?selectedRosterId={roster.RosterId}#roster_{roster.RosterId}"))">
-                    <img class="owner-avatar" src="@DataLookups.GetOwnerAvatar(roster.OwnerId)">
-                    <span class="team-name">@DataLookups.GetTeamName(roster.RosterId)</span>
-                </button>
-                }
-            }
+    @if (_isLoading)
+    {
+        <div class="home-loading">
+            <Spinner Type="SpinnerType.Dots" Color="SpinnerColor.Primary" Size="SpinnerSize.Large" />
         </div>
-    </div>
-}
+    }
+    else
+    {
+        <section class="welcome-card" aria-label="About the league">
+            <p class="welcome-text">
+                Welcome to the @Brand.ToString().Replace("FFL", "") dynasty fantasy football league, founded in the summer of 2020.
+                This league is comprised of 10 members who dream of bringing home a jersey of their choice, each and every year.
+                However, some owners' dreams are just that, dreams. At the conclusion of the season, the champion is given the
+                opportunity to select our new destination to draft rookies that will almost certainly become future waiver additions
+                for someone else. Luck? Skill? Who cares. The only thing that matters is: Don't. Finish. Last.
+            </p>
+        </section>
+
+        <section class="roster-section" aria-label="League teams">
+            <div class="roster-section-header">
+                <div>
+                    <p class="home-eyebrow">THE MEMBERS</p>
+                </div>
+                <p>Select a team to view its roster</p>
+            </div>
+
+            <div class="teams-container">
+                @foreach (var roster in DataLookups.Rosters)
+                {
+                    @if (!string.IsNullOrWhiteSpace(roster.OwnerId))
+                    {
+                        var teamName = DataLookups.GetTeamName(roster.RosterId);
+                        <button type="button"
+                                title="View Roster"
+                                aria-label="View @teamName roster"
+                                class="home-team-button"
+                                @onclick="@(() => Nav.NavigateTo($"/rosters?selectedRosterId={roster.RosterId}#roster_{roster.RosterId}"))">
+                            <img class="home-owner-avatar" src="@DataLookups.GetOwnerAvatar(roster.OwnerId)" alt="" />
+                            <span class="home-team-name">@teamName</span>
+                            <span class="home-team-arrow" aria-hidden="true">&rarr;</span>
+                        </button>
+                    }
+                }
+            </div>
+        </section>
+    }
+</div>
 
 
 

@@ -9,22 +9,29 @@
 
 <PageTitle>Rosters | @Brand</PageTitle>
 
-<div class="d-flex justify-content-center">
-    <h1>Rosters</h1>    
-</div>
+<div class="rosters-page">
+    <header class="rosters-page-header">
+        <div class="rosters-heading-copy">
+            <p class="rosters-eyebrow">LEAGUE OVERVIEW</p>
+            <h1>Rosters</h1>
+        </div>
+    </header>
 
-<div class="d-flex justify-content-center gap-2 mb-3">
-    <button type="button" class="btn btn-secondary" @onclick="ExpandAll">
-        Expand All
-    </button>
-    <button type="button" class="btn btn-secondary" @onclick="CollapseAll">
-        Collapse All
-    </button>
+<div class="rosters-toolbar-container">
+    <div class="rosters-toolbar" role="group" aria-label="Roster display controls">
+        <div class="rosters-toolbar-actions">
+            <button type="button" class="btn roster-action" @onclick="ExpandAll">
+                Expand all
+            </button>
+            <button type="button" class="btn roster-action" @onclick="CollapseAll">
+                Collapse all
+            </button>
+        </div>
+    </div>
 </div>
-
 @if (_isLoading)
 {
-    <div class="d-flex justify-content-center">
+    <div class="rosters-loading">
         <Spinner Type="SpinnerType.Dots" Class="me-3" Color="SpinnerColor.Primary" Size="SpinnerSize.Large" />
     </div>
 }
@@ -35,20 +42,23 @@ else
     {
         _counter = 0;
         <div id="roster_@roster.RosterId" class="roster-container">
-            <div class="accordion" id="@($"accordionStarters{roster.RosterId}")">
-                <div class="accordion-item">
+            <div class="accordion roster-accordion" id="@($"accordionStarters{roster.RosterId}")">
+                <div class="accordion-item roster-accordion-item">
                     <h2 class="accordion-header">
-                    <button class="@GetButtonCollapseClass(roster.RosterId, defaultExpanded: true)" type="button" data-bs-toggle="collapse" data-bs-target="@($"#collapseStarters{roster.RosterId}")" aria-expanded="true" aria-controls="@($"collapseStarters{roster.RosterId}")" @onclick="() => _selectedRosterId.Add(roster.RosterId)">
+                    <button class="@GetButtonCollapseClass(roster.RosterId, RosterSection.Starters) roster-section-toggle roster-owner-toggle" type="button" data-bs-toggle="collapse" data-bs-target="@($"#collapseStarters{roster.RosterId}")" aria-expanded="@(IsSectionExpanded(roster.RosterId, RosterSection.Starters) ? "true" : "false")" aria-controls="@($"collapseStarters{roster.RosterId}")" @onclick="() => ToggleRosterSection(roster.RosterId, RosterSection.Starters)">
                     @if (!string.IsNullOrWhiteSpace(roster.OwnerId))
                     {
-                        <div class="owner-info d-flex flex-column align-items-center mb-1">
+                        <div class="owner-info">
                             <img class="owner-avatar" src="@DataLookups.GetOwnerAvatar(roster.OwnerId)">
-                            <span class="team-name">@DataLookups.GetTeamName(roster.RosterId)</span>
+                            <span class="roster-owner-details">
+                                <span class="team-name">@DataLookups.GetTeamName(roster.RosterId)</span>
+                                <span class="roster-section-label">Starting lineup</span>
+                            </span>
                         </div>
                     }
                     </button>
                     </h2>
-                    <div id=@($"collapseStarters{roster.RosterId}") class="@GetCollapseClass(roster.RosterId, defaultExpanded: true)" data-bs-parent="@($"#accordionStarters{roster.RosterId}")">
+                    <div id=@($"collapseStarters{roster.RosterId}") class="@GetCollapseClass(roster.RosterId, RosterSection.Starters)" data-bs-parent="@($"#accordionStarters{roster.RosterId}")">
                     <div class="accordion-body">
                         @foreach(var starter in roster.Starters ?? [])
                         {
@@ -56,7 +66,7 @@ else
                             var player = PlayersLookups.PlayerById.TryGetValue(starter, out var p) ? p : null;
                             if(player is not null)
                             {
-                                <div class="player-container border border-1 rounded-end" style="background-color:@(player?.Position is not null ? $"var(--{player?.Position.ToUpper()}-faded)" : "grey")">
+                                <div class="player-container roster-player starter-player" style="background-color:@(player?.Position is not null ? $"var(--{player?.Position.ToUpper()}-faded)" : "grey")">
                                     <div class="position-container">
                                         <div class="player-position">
                                             @(_counter == 7 || _counter == 8 ? "FLEX": _counter == 9 ? "SF": player?.Position)
@@ -76,7 +86,7 @@ else
                                         <span class="player-weight">@player?.Weight lbs</span>  
                                     </div>
                                     <div class="player-nickname">@DataLookups.GetPlayerNickname(roster.RosterId, player?.PlayerId)</div>
-                                    <a title="View Player on Rotowire" target="_blank" href=@($"https://www.rotowire.com/football/player/{player?.Firstname?.ToLower()}-{player?.Lastname?.ToLower()}-{player?.RotowireId}")>
+                                    <a class="player-profile-link" title="View Player on Rotowire" target="_blank" rel="noopener noreferrer" href=@($"https://www.rotowire.com/football/player/{player?.Firstname?.ToLower()}-{player?.Lastname?.ToLower()}-{player?.RotowireId}")>
                                         <span class="bi-search-icon"></span>
                                     </a>
                                 </div>
@@ -86,14 +96,14 @@ else
                     </div>
                 </div>
             </div>
-            <div class="accordion" id="@($"accordionBench{roster.RosterId}")">
-                <div class="accordion-item">
+            <div class="accordion roster-accordion" id="@($"accordionBench{roster.RosterId}")">
+                <div class="accordion-item roster-accordion-item">
                     <h2 class="accordion-header">
-                    <button class="@GetButtonCollapseClass(roster.RosterId, defaultExpanded: false)" type="button" data-bs-toggle="collapse" data-bs-target="@($"#collapseBench{roster.RosterId}")" aria-expanded="true" aria-controls="@($"collapseBench{roster.RosterId}")" @onclick="() => _selectedRosterId.Add(roster.RosterId)">
+                    <button class="@GetButtonCollapseClass(roster.RosterId, RosterSection.Bench) roster-section-toggle" type="button" data-bs-toggle="collapse" data-bs-target="@($"#collapseBench{roster.RosterId}")" aria-expanded="@(IsSectionExpanded(roster.RosterId, RosterSection.Bench) ? "true" : "false")" aria-controls="@($"collapseBench{roster.RosterId}")" @onclick="() => ToggleRosterSection(roster.RosterId, RosterSection.Bench)">
                         Bench
                     </button>
                     </h2>
-                    <div id=@($"collapseBench{roster.RosterId}") class="@GetCollapseClass(roster.RosterId, defaultExpanded: false)" data-bs-parent="@($"#accordionBench{roster.RosterId}")">
+                    <div id=@($"collapseBench{roster.RosterId}") class="@GetCollapseClass(roster.RosterId, RosterSection.Bench)" data-bs-parent="@($"#accordionBench{roster.RosterId}")">
                     <div class="accordion-body">
                         @foreach(var bench in roster.Players is not null 
                                     ? roster.Players.OrderBy(bench => 
@@ -106,7 +116,7 @@ else
                             if(roster.Starters is not null && !roster.Starters.Contains(bench) && !roster.Taxi!.Contains(bench))
                             {
                                 var player = PlayersLookups.PlayerById.TryGetValue(bench, out var p) ? p : null;
-                                <div class="player-container border border-1 rounded-end" style="background-color:#6e6e6eb5;">
+                                <div class="player-container roster-player reserve-player">
                                     <div class="position-container">
                                         <div class="player-position">
                                             @player?.Position
@@ -126,7 +136,7 @@ else
                                         <span class="player-weight">@player?.Weight lbs</span>  
                                     </div>
                                     <div class="player-nickname">@DataLookups.GetPlayerNickname(roster.RosterId, player?.PlayerId)</div>
-                                    <a title="View Player on Rotowire" target="_blank" href=@($"https://www.rotowire.com/football/player/{player?.Firstname?.ToLower()}-{player?.Lastname?.ToLower()}-{player?.RotowireId}")>
+                                    <a class="player-profile-link" title="View Player on Rotowire" target="_blank" rel="noopener noreferrer" href=@($"https://www.rotowire.com/football/player/{player?.Firstname?.ToLower()}-{player?.Lastname?.ToLower()}-{player?.RotowireId}")>
                                         <span class="bi-search-icon"></span>
                                     </a>
                                 </div>
@@ -137,14 +147,14 @@ else
                 </div>
             </div>
 
-            <div class="accordion" id="@($"accordionTaxi{roster.RosterId}")">
-                <div class="accordion-item">
+            <div class="accordion roster-accordion" id="@($"accordionTaxi{roster.RosterId}")">
+                <div class="accordion-item roster-accordion-item">
                     <h2 class="accordion-header">
-                    <button class="@GetButtonCollapseClass(roster.RosterId, defaultExpanded: false)" type="button" data-bs-toggle="collapse" data-bs-target="@($"#collapseTaxi{roster.RosterId}")" aria-expanded="true" aria-controls="@($"collapseTaxi{roster.RosterId}")" @onclick="() => _selectedRosterId.Add(roster.RosterId)">
+                    <button class="@GetButtonCollapseClass(roster.RosterId, RosterSection.Taxi) roster-section-toggle" type="button" data-bs-toggle="collapse" data-bs-target="@($"#collapseTaxi{roster.RosterId}")" aria-expanded="@(IsSectionExpanded(roster.RosterId, RosterSection.Taxi) ? "true" : "false")" aria-controls="@($"collapseTaxi{roster.RosterId}")" @onclick="() => ToggleRosterSection(roster.RosterId, RosterSection.Taxi)">
                         Taxi
                     </button>
                     </h2>
-                    <div id=@($"collapseTaxi{roster.RosterId}") class="@GetCollapseClass(roster.RosterId, defaultExpanded: false)" data-bs-parent="@($"#accordionTaxi{roster.RosterId}")">
+                    <div id=@($"collapseTaxi{roster.RosterId}") class="@GetCollapseClass(roster.RosterId, RosterSection.Taxi)" data-bs-parent="@($"#accordionTaxi{roster.RosterId}")">
                     <div class="accordion-body">
                         @foreach(var taxi in roster.Taxi is not null ? roster.Taxi.OrderBy(taxi => 
                                         {            
@@ -154,7 +164,7 @@ else
                                     : Enumerable.Empty<string>())
                         {
                             var player = PlayersLookups.PlayerById.TryGetValue(taxi, out var p) ? p : null;
-                            <div class="player-container border border-1 rounded-end" style="background-color:#6e6e6eb5;">
+                            <div class="player-container roster-player taxi-player">
                                 <div class="position-container">
                                     <div class="player-position">
                                         @player?.Position
@@ -174,7 +184,7 @@ else
                                     <span class="player-weight">@player?.Weight lbs</span>  
                                 </div>
                                 <div class="player-nickname">@DataLookups.GetPlayerNickname(roster.RosterId, player?.PlayerId)</div>
-                                <a title="View Player on Rotowire" target="_blank" href=@($"https://www.rotowire.com/football/player/{player?.Firstname?.ToLower()}-{player?.Lastname?.ToLower()}-{player?.RotowireId}")>
+                                <a class="player-profile-link" title="View Player on Rotowire" target="_blank" rel="noopener noreferrer" href=@($"https://www.rotowire.com/football/player/{player?.Firstname?.ToLower()}-{player?.Lastname?.ToLower()}-{player?.RotowireId}")>
                                     <span class="bi-search-icon"></span>
                                 </a>
                             </div>
@@ -188,12 +198,12 @@ else
     }
     </div>
 }
-
+</div>
 
 
 @code {
     [Parameter, SupplyParameterFromQuery] public int? selectedRosterId { get; set; }
-    private List<int?> _selectedRosterId = new List<int?>();
+    private readonly Dictionary<(int RosterId, RosterSection Section), bool> _sectionExpansionOverrides = [];
     [CascadingParameter(Name = "AppBrand")]
     private string? AppBrand { get; set; }
     private string Brand => string.IsNullOrWhiteSpace(AppBrand) ? "FFL" : AppBrand;
@@ -237,7 +247,7 @@ else
         // Only take URL value when it exists
         if (selectedRosterId.HasValue)
         {
-            _selectedRosterId = new List<int?> { selectedRosterId.Value };
+            _sectionExpansionOverrides[(selectedRosterId.Value, RosterSection.Starters)] = true;
         }
     }
 
@@ -263,53 +273,38 @@ else
     private void ExpandAll()
     {
         _collapseMode = CollapseMode.ExpandAll;
-        _selectedRosterId = new List<int?>();
+        _sectionExpansionOverrides.Clear();
     }
 
     private void CollapseAll()
     {
-        _selectedRosterId = new List<int?>();
         _collapseMode = CollapseMode.CollapseAll;
-        
+        _sectionExpansionOverrides.Clear();
     }
 
-    private string GetButtonCollapseClass(int rosterId, bool defaultExpanded)
+    private void ToggleRosterSection(int rosterId, RosterSection section) =>
+        _sectionExpansionOverrides[(rosterId, section)] = !IsSectionExpanded(rosterId, section);
+
+    private bool IsSectionExpanded(int rosterId, RosterSection section)
     {
-        if (_selectedRosterId.Count > 0)
+        if (_sectionExpansionOverrides.TryGetValue((rosterId, section), out var isExpanded))
         {
-            return _selectedRosterId.Contains(rosterId)
-                ? "accordion-button"
-                : "accordion-button collapsed";
+            return isExpanded;
         }
 
-        var expanded = _collapseMode switch
+        return _collapseMode switch
         {
             CollapseMode.ExpandAll => true,
             CollapseMode.CollapseAll => false,
-            _ => defaultExpanded
+            _ => section == RosterSection.Starters
         };
-
-        return expanded ? "accordion-button" : "accordion-button collapsed";
     }
 
-    private string GetCollapseClass(int rosterId, bool defaultExpanded)
-    {
-        if (_selectedRosterId.Count > 0)
-        {
-            return _selectedRosterId.Contains(rosterId)
-                ? "accordion-collapse collapse show"
-                : "accordion-collapse collapse";
-        }
+    private string GetButtonCollapseClass(int rosterId, RosterSection section) =>
+        IsSectionExpanded(rosterId, section) ? "accordion-button" : "accordion-button collapsed";
 
-        var expanded = _collapseMode switch
-        {
-            CollapseMode.ExpandAll => true,
-            CollapseMode.CollapseAll => false,
-            _ => defaultExpanded
-        };
-
-        return expanded ? "accordion-collapse collapse show" : "accordion-collapse collapse";
-    }
+    private string GetCollapseClass(int rosterId, RosterSection section) =>
+        IsSectionExpanded(rosterId, section) ? "accordion-collapse collapse show" : "accordion-collapse collapse";
 
     private static int GetPositionSortOrder(string? position) => position switch
     {
@@ -325,6 +320,13 @@ else
         Default,
         ExpandAll,
         CollapseAll
+    }
+
+    private enum RosterSection
+    {
+        Starters,
+        Bench,
+        Taxi
     }
 }
 

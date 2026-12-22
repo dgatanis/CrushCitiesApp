@@ -62,7 +62,7 @@ public sealed class PlayoffBracketsSyncService(
                     $"Sleeper returned a null matchup in the {bracketType.ToLowerInvariant()} bracket for league '{targetLeagueId}'.");
             }
 
-            await using var connection = new SqlConnection(connectionString);
+                    await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
             await UpsertBracketsAsync(
                 connection,
@@ -108,16 +108,9 @@ public sealed class PlayoffBracketsSyncService(
         string connectionString,
         CancellationToken cancellationToken)
     {
-        const string sql = """
-            SELECT TOP (1) LeagueId, Season
-            FROM dbo.Leagues
-            WHERE TRY_CONVERT(INT, Season) IS NOT NULL
-            ORDER BY TRY_CONVERT(INT, Season) DESC, LeagueId DESC;
-            """;
-
         await using var connection = new SqlConnection(connectionString);
         await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = StoredProcedureCommand.Create(connection, "dbo.GetCurrentLeagueAndSeason");
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         if (!await reader.ReadAsync(cancellationToken))
         {
@@ -135,72 +128,6 @@ public sealed class PlayoffBracketsSyncService(
         IReadOnlyCollection<PlayoffBracketsModel> brackets,
         CancellationToken cancellationToken)
     {
-        const string sql = """
-            ;WITH BracketPayload AS
-            (
-                SELECT
-                    LeagueId,
-                    Season,
-                    BracketType,
-                    PlacementGame,
-                    MatchId,
-                    Round,
-                    LoserId,
-                    WinnerId,
-                    Team1,
-                    Team2,
-                    T1FromJson,
-                    T2FromJson
-                FROM OPENJSON(@BracketsJson)
-                WITH
-                (
-                    LeagueId NVARCHAR(64) '$.LeagueId',
-                    Season NVARCHAR(20) '$.Season',
-                    BracketType NVARCHAR(20) '$.BracketType',
-                    PlacementGame INT '$.PlacementGame',
-                    MatchId INT '$.MatchId',
-                    Round INT '$.Round',
-                    LoserId INT '$.LoserId',
-                    WinnerId INT '$.WinnerId',
-                    Team1 INT '$.Team1',
-                    Team2 INT '$.Team2',
-                    T1FromJson NVARCHAR(MAX) '$.T1FromJson',
-                    T2FromJson NVARCHAR(MAX) '$.T2FromJson'
-                )
-            )
-            MERGE dbo.PlayoffBrackets WITH (HOLDLOCK) AS target
-            USING BracketPayload AS source
-                ON target.LeagueId = source.LeagueId
-                AND target.Season = source.Season
-                AND target.BracketType = source.BracketType
-                AND target.MatchId = source.MatchId
-            WHEN MATCHED THEN
-                UPDATE SET
-                    PlacementGame = source.PlacementGame,
-                    Round = source.Round,
-                    LoserId = source.LoserId,
-                    WinnerId = source.WinnerId,
-                    Team1 = source.Team1,
-                    Team2 = source.Team2,
-                    T1FromJson = source.T1FromJson,
-                    T2FromJson = source.T2FromJson,
-                    ModifiedDateUTC = SYSUTCDATETIME()
-            WHEN NOT MATCHED THEN
-                INSERT
-                (
-                    LeagueId, Season, BracketType, PlacementGame, MatchId, Round,
-                    LoserId, WinnerId, Team1, Team2, T1FromJson, T2FromJson,
-                    ModifiedDateUTC
-                )
-                VALUES
-                (
-                    source.LeagueId, source.Season, source.BracketType,
-                    source.PlacementGame, source.MatchId, source.Round,
-                    source.LoserId, source.WinnerId, source.Team1, source.Team2,
-                    source.T1FromJson, source.T2FromJson, SYSUTCDATETIME()
-                );
-            """;
-
         var payload = brackets.Select(bracket => new
         {
             LeagueId = leagueId,
@@ -217,7 +144,7 @@ public sealed class PlayoffBracketsSyncService(
             T2FromJson = SerializeJson(bracket.T2From)
         });
 
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = StoredProcedureCommand.Create(connection, "dbo.UpsertPlayoffBrackets");
         command.Parameters.Add("@BracketsJson", System.Data.SqlDbType.NVarChar, -1).Value =
             JsonSerializer.Serialize(payload);
         await command.ExecuteNonQueryAsync(cancellationToken);

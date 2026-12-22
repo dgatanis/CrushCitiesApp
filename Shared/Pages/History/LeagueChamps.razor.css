@@ -1,23 +1,258 @@
-.player-image {
-    margin-right: .5rem;
+.league-champs-page {
+    width: min(100% - 2rem, 1120px);
+    margin: 0 auto;
+    padding: 2rem 0 3.5rem;
 }
 
-img.owner-avatar {
-    max-width: 2.5rem;
+.champions-loading {
+    display: grid;
+    min-height: 45vh;
+    place-items: center;
 }
 
-.fs-5.fw-semibold {
+.champions-header {
+    padding: 0 0 1.5rem;
+    border-bottom: 1px solid rgb(255 255 255 / 10%);
+}
+
+.champions-eyebrow {
+    margin: 0 0 .45rem;
+    color: #b28719;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .16em;
+}
+
+.champions-header h1,
+.legacy-champions-header h2 {
+    margin: 0;
+    color: inherit;
     font-family: 'F1';
 }
 
-.text-muted {
-    color: rgb(178 135 25 / 92%) !important;
+.champions-header h1 {
+    font-size: clamp(1.8rem, 5vw, 2.7rem);
 }
 
-.card.h-100.shadow-sm.w-100.text-center {
-    color: #d6d6d6;
+.champions-intro,
+.legacy-champions-header > p {
+    margin: .55rem 0 0;
+    color: rgb(230 233 238 / 65%);
 }
 
-.common-container {
-    background: var(--dark-background-alt) !important;
+.champions-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+    gap: 1rem;
+    margin-top: 1.25rem;
+}
+
+.champion-card {
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    padding: 1.2rem;
+    border: 1px solid #263241;
+    border-radius: 1rem;
+    background: #05090f;
+    box-shadow: 0 12px 30px rgb(0 0 0 / 18%);
+    color: #dce3eb;
+}
+
+.champion-card-header,
+.champion-team,
+.champion-player-link,
+.champion-player-identity {
+    display: flex;
+    align-items: center;
+}
+
+.champion-card-header {
+    position: relative;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.champion-season {
+    color: #e2c36e;
+    font-size: .82rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+}
+
+.champion-badge {
+    padding: .3rem .6rem;
+    border: 1px solid rgb(226 195 110 / 25%);
+    border-radius: 999px;
+    background: rgb(226 195 110 / 8%);
+    color: #e2c36e;
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.champion-team {
+    position: relative;
+    min-height: 5.2rem;
+    gap: .9rem;
+    margin: 1rem 0 1.1rem;
+}
+
+.champion-owner-avatar {
+    flex: 0 0 auto;
+    width: 3.5rem;
+    height: 3.5rem;
+    border: 2px solid rgb(255 255 255 / 16%);
+    border-radius: 50%;
+    object-fit: cover;
+    background: rgb(255 255 255 / 5%);
+}
+
+.champion-team-name {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: #f4f5f7;
+    font-family: 'F1';
+    font-size: clamp(1rem, 3vw, 1.2rem);
+    line-height: 1.3;
+}
+
+.champion-player-section {
+    position: relative;
+    padding-top: .9rem;
+    border-top: 1px solid rgb(255 255 255 / 9%);
+}
+
+.champion-player-label {
+    margin-bottom: .45rem;
+    color: rgb(230 233 238 / 58%);
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+.champion-player-link {
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .4rem;
+    border-radius: .75rem;
+    color: inherit;
+    text-decoration: none;
+    transition: background-color .18s ease, transform .18s ease;
+}
+
+.champion-player-link:hover,
+.champion-player-link:focus-visible {
+    transform: translateY(-1px);
+    background: #0c151f;
+    color: inherit;
+}
+
+.champion-player-link:focus-visible {
+    outline: 2px solid #e2c36e;
+    outline-offset: 2px;
+}
+
+.champion-player-identity {
+    min-width: 0;
+    gap: .75rem;
+}
+
+.player-image {
+    display: block;
+    flex: 0 0 auto;
+    width: 2.8rem;
+    height: 2.8rem;
+    margin: 0;
+    border: 2px solid;
+    border-radius: 50%;
+    background-position: center;
+    background-size: cover;
+}
+
+.champion-player-details {
+    display: grid;
+    min-width: 0;
+    gap: .15rem;
+}
+
+.champion-player-name {
+    overflow: hidden;
+    color: #f2f4f7;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.champion-player-points {
+    color: rgb(230 233 238 / 62%);
+    font-size: .8rem;
+}
+
+.champion-link-icon {
+    display: grid;
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    border: 1px solid rgb(255 255 255 / 12%);
+    border-radius: 50%;
+    color: #e2c36e;
+    font-size: 1.25rem;
+    transition: transform .18s ease;
+}
+
+.champion-player-link:hover .champion-link-icon {
+    transform: translateX(2px);
+}
+
+.legacy-champions {
+    margin-top: 3rem;
+}
+
+.legacy-champions-header {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: .8rem;
+    border-bottom: 1px solid rgb(255 255 255 / 10%);
+}
+
+.legacy-champions-header h2 {
+    font-size: 1.5rem;
+}
+
+.legacy-champions-header > p {
+    max-width: 24rem;
+    margin: 0;
+    text-align: right;
+}
+
+.champion-card-legacy .champion-team {
+    margin-bottom: 0;
+}
+
+@media (max-width: 520px) {
+    .league-champs-page {
+        width: min(100% - 1.25rem, 1120px);
+        padding-top: 1.4rem;
+    }
+
+    .champion-card {
+        padding: 1rem;
+    }
+
+    .legacy-champions-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: .35rem;
+    }
+
+    .legacy-champions-header > p {
+        text-align: left;
+    }
 }

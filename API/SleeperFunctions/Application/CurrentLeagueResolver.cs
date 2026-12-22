@@ -40,17 +40,10 @@ internal static class CurrentLeagueResolver
         string season,
         CancellationToken cancellationToken)
     {
-        const string sql = """
-            SELECT LeagueId
-            FROM dbo.Leagues
-            WHERE Season = @Season
-                AND LTRIM(RTRIM(Name)) = @LeagueName;
-            """;
-
         var leagueIds = new List<string?>();
         await using var connection = new SqlConnection(connectionString);
         await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = StoredProcedureCommand.Create(connection, "dbo.GetLeagueIdsBySeasonAndName");
         command.Parameters.Add("@Season", System.Data.SqlDbType.NVarChar, 20).Value = season;
         command.Parameters.Add("@LeagueName", System.Data.SqlDbType.NVarChar, 200).Value = CurrentLeagueName;
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -66,16 +59,9 @@ internal static class CurrentLeagueResolver
         string connectionString,
         CancellationToken cancellationToken)
     {
-        const string sql = """
-            SELECT TOP (1) Season
-            FROM dbo.NFLState
-            WHERE TRY_CONVERT(INT, Season) IS NOT NULL
-            ORDER BY TRY_CONVERT(INT, Season) DESC;
-            """;
-
         await using var connection = new SqlConnection(connectionString);
         await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = StoredProcedureCommand.Create(connection, "dbo.GetLatestNFLStateSeason");
         var season = await command.ExecuteScalarAsync(cancellationToken);
         return season as string;
     }

@@ -150,10 +150,10 @@ code {
     --text: #131313;
     --light-text: #4b4b4b;
     --top-row: #f7f7f7;
-    --dark-background:  radial-gradient(120% 90% at 50% 110%, rgb(6 30 34) 0%, rgb(8 34 44 / 65%) 50%, rgba(5, 0, 24, 0) 80%),
-                        radial-gradient(95% 75% at 50% 100%, #0b2430 0%, #091d28 55%, #030914 95%),
-                        radial-gradient(85% 65% at 50% 100%, #0f2f3c 0%, #0a1f2a 60%, #030914 90%),
-                        linear-gradient(180deg, #071a1f 0%, #050f18 60%, #030914 100%);
+    --dark-background:  radial-gradient(90% 65% at 50% 110%, rgb(6 24 28 / 44%) 0%, rgb(7 28 36 / 25%) 40%, rgba(5, 0, 24, 0) 78%),
+                        radial-gradient(75% 60% at 50% 100%, #09191f 0%, #081720 55%, #030914 95%),
+                        radial-gradient(70% 55% at 50% 100%, #0a1f26 0%, #081720 60%, #030914 90%),
+                        linear-gradient(180deg, #07171d 0%, #050f18 60%, #030914 100%);
     --dark-owner-background:    radial-gradient(120% 90% at 50% -10%, rgb(11 36 48 / 94%) 0%, rgba(11, 36, 48, 0.35) 45%, rgba(11, 36, 48, 0) 70%),
                                 radial-gradient(120% 90% at 50% 110%, rgb(11 36 48 / 94%) 0%, rgba(11, 36, 48, 0.35) 45%, rgba(11, 36, 48, 0) 70%),
                                 radial-gradient(95% 75% at 50% 100%, #0b2430 0%, #091d28 55%, #030914 95%),

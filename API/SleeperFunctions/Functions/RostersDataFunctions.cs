@@ -37,15 +37,7 @@ public sealed class RostersDataFunctions(
             await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
-            const string sql = """
-                SELECT LeagueId, RosterId, StartersJson, SettingsJson, ReserveJson,
-                    PlayersJson, OwnerId, TaxiJson, MetadataJson
-                FROM dbo.Rosters
-                WHERE LeagueId = @LeagueId
-                ORDER BY RosterId;
-                """;
-
-            await using var command = new SqlCommand(sql, connection);
+            await using var command = StoredProcedureCommand.Create(connection, "dbo.GetRostersByLeague");
             command.Parameters.Add("@LeagueId", System.Data.SqlDbType.NVarChar, 64).Value = leagueId;
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 

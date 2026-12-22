@@ -33,23 +33,7 @@ public sealed class PlayersDataFunctions(
             await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
-            const string sql = """
-                SELECT p.PlayerId, p.Position, p.FirstName, p.LastName, p.Age, p.Team,
-                    p.Number, p.Height, p.Weight, p.YearsExp, p.RotowireId, p.College,
-                    p.SearchRank, p.InjuryStatus, p.InjuryBodyPart
-                FROM dbo.Players AS p
-                WHERE p.Position IS NOT NULL
-                    AND EXISTS
-                    (
-                        SELECT 1
-                        FROM dbo.Leagues AS l
-                        CROSS APPLY OPENJSON(l.RosterPositionsJson) AS rosterPosition
-                        WHERE rosterPosition.[value] = p.Position
-                    )
-                ORDER BY p.PlayerId;
-                """;
-
-            await using var command = new SqlCommand(sql, connection);
+            await using var command = StoredProcedureCommand.Create(connection, "dbo.GetPlayers");
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
             var players = new List<PlayerLiteModel>();

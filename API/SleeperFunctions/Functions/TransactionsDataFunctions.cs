@@ -34,15 +34,7 @@ public sealed class TransactionsDataFunctions(
             await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
-            const string sql = """
-                SELECT Status, Type, MetadataJson, Created, SettingsJson, Leg,
-                    DraftPicksJson, Creator, TransactionId, AddsJson, DropsJson,
-                    ConsenterIdsJson, RosterIdsJson, StatusUpdated, WaiverBudgetJson
-                FROM dbo.Transactions
-                ORDER BY Created DESC, TransactionId;
-                """;
-
-            await using var command = new SqlCommand(sql, connection);
+            await using var command = StoredProcedureCommand.Create(connection, "dbo.GetTransactions");
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
             var transactions = new List<TransactionsModel>();

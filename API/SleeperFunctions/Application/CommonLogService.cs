@@ -10,12 +10,7 @@ public static class CommonLogService
         string logs,
         CancellationToken cancellationToken)
     {
-        const string sql = """
-            INSERT INTO dbo.CommonLogs (LogDateUTC, ServiceName, Logs)
-            VALUES (GETUTCDATE(), @ServiceName, @Logs);
-            """;
-
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = StoredProcedureCommand.Create(connection, "dbo.InsertCommonLog");
         command.Parameters.Add("@ServiceName", System.Data.SqlDbType.NVarChar, 100).Value = serviceName;
         command.Parameters.Add("@Logs", System.Data.SqlDbType.NVarChar, -1).Value = logs;
         await command.ExecuteNonQueryAsync(cancellationToken);

@@ -217,16 +217,9 @@ public sealed class DraftsSyncService(
         string leagueId,
         CancellationToken cancellationToken)
     {
-        const string sql = """
-            SELECT TOP (1) DraftId
-            FROM dbo.Drafts
-            WHERE LeagueId = @LeagueId
-            ORDER BY Created DESC, DraftId DESC;
-            """;
-
         await using var connection = new SqlConnection(connectionString);
         await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = StoredProcedureCommand.Create(connection, "dbo.GetLatestDraftIdByLeague");
         command.Parameters.Add("@LeagueId", System.Data.SqlDbType.NVarChar, 64).Value = leagueId;
 
         var result = await command.ExecuteScalarAsync(cancellationToken);
@@ -243,46 +236,7 @@ public sealed class DraftsSyncService(
         DraftsModel draft,
         CancellationToken cancellationToken)
     {
-        const string sql = """
-            MERGE dbo.Drafts WITH (HOLDLOCK) AS target
-            USING (SELECT @DraftId AS DraftId) AS source
-                ON target.DraftId = source.DraftId
-            WHEN MATCHED THEN
-                UPDATE SET
-                    Created = @Created,
-                    CreatorsJson = @CreatorsJson,
-                    DraftOrderJson = @DraftOrderJson,
-                    LastMessageId = @LastMessageId,
-                    LastMessageTime = @LastMessageTime,
-                    LastPickedJson = @LastPickedJson,
-                    LeagueId = @LeagueId,
-                    MetadataJson = @MetadataJson,
-                    Season = @Season,
-                    SeasonType = @SeasonType,
-                    SettingsJson = @SettingsJson,
-                    Sport = @Sport,
-                    StartTime = @StartTime,
-                    Status = @Status,
-                    Type = @Type,
-                    ModifiedDateUTC = SYSUTCDATETIME()
-            WHEN NOT MATCHED THEN
-                INSERT
-                (
-                    DraftId, Created, CreatorsJson, DraftOrderJson, LastMessageId,
-                    LastMessageTime, LastPickedJson, LeagueId, MetadataJson, Season,
-                    SeasonType, SettingsJson, Sport, StartTime, Status, Type,
-                    ModifiedDateUTC
-                )
-                VALUES
-                (
-                    @DraftId, @Created, @CreatorsJson, @DraftOrderJson, @LastMessageId,
-                    @LastMessageTime, @LastPickedJson, @LeagueId, @MetadataJson, @Season,
-                    @SeasonType, @SettingsJson, @Sport, @StartTime, @Status, @Type,
-                    SYSUTCDATETIME()
-                );
-            """;
-
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = StoredProcedureCommand.Create(connection, "dbo.UpsertDraft");
         command.Parameters.Add("@DraftId", System.Data.SqlDbType.NVarChar, 64).Value = draft.DraftId!;
         command.Parameters.Add("@Created", System.Data.SqlDbType.BigInt).Value = draft.Created;
         command.Parameters.Add("@CreatorsJson", System.Data.SqlDbType.NVarChar, -1).Value = DbValue(SerializeJson(draft.Creators));
@@ -307,69 +261,6 @@ public sealed class DraftsSyncService(
         IReadOnlyCollection<DraftPicksModel> picks,
         CancellationToken cancellationToken)
     {
-        const string sql = """
-            ;WITH DraftPickPayload AS
-            (
-                SELECT
-                    DraftId,
-                    PickNo,
-                    DraftSlot,
-                    IsKeeperJson,
-                    MetadataJson,
-                    PickedBy,
-                    PlayerId,
-                    ReactionsJson,
-                    RosterId,
-                    Round,
-                    OriginalPickOwner
-                FROM OPENJSON(@DraftPicksJson)
-                WITH
-                (
-                    DraftId NVARCHAR(64) '$.DraftId',
-                    PickNo INT '$.PickNo',
-                    DraftSlot INT '$.DraftSlot',
-                    IsKeeperJson NVARCHAR(MAX) '$.IsKeeperJson',
-                    MetadataJson NVARCHAR(MAX) '$.MetadataJson',
-                    PickedBy NVARCHAR(64) '$.PickedBy',
-                    PlayerId NVARCHAR(64) '$.PlayerId',
-                    ReactionsJson NVARCHAR(MAX) '$.ReactionsJson',
-                    RosterId INT '$.RosterId',
-                    Round INT '$.Round',
-                    OriginalPickOwner NVARCHAR(64) '$.OriginalPickOwner'
-                )
-            )
-            MERGE dbo.DraftPicks WITH (HOLDLOCK) AS target
-            USING DraftPickPayload AS source
-                ON target.DraftId = source.DraftId
-                AND target.PickNo = source.PickNo
-            WHEN MATCHED THEN
-                UPDATE SET
-                    DraftSlot = source.DraftSlot,
-                    IsKeeperJson = source.IsKeeperJson,
-                    MetadataJson = source.MetadataJson,
-                    PickedBy = source.PickedBy,
-                    PlayerId = source.PlayerId,
-                    ReactionsJson = source.ReactionsJson,
-                    RosterId = source.RosterId,
-                    Round = source.Round,
-                    OriginalPickOwner = source.OriginalPickOwner,
-                    ModifiedDateUTC = SYSUTCDATETIME()
-            WHEN NOT MATCHED THEN
-                INSERT
-                (
-                    DraftId, PickNo, DraftSlot, IsKeeperJson, MetadataJson,
-                    PickedBy, PlayerId, ReactionsJson, RosterId, Round,
-                    OriginalPickOwner, ModifiedDateUTC
-                )
-                VALUES
-                (
-                    source.DraftId, source.PickNo, source.DraftSlot,
-                    source.IsKeeperJson, source.MetadataJson, source.PickedBy,
-                    source.PlayerId, source.ReactionsJson, source.RosterId,
-                    source.Round, source.OriginalPickOwner, SYSUTCDATETIME()
-                );
-            """;
-
         var payload = picks.Select(pick => new
         {
             pick.DraftId,
@@ -385,7 +276,7 @@ public sealed class DraftsSyncService(
             pick.OriginalPickOwner
         });
 
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = StoredProcedureCommand.Create(connection, "dbo.UpsertDraftPicks");
         command.Parameters.Add("@DraftPicksJson", System.Data.SqlDbType.NVarChar, -1).Value =
             JsonSerializer.Serialize(payload);
         await command.ExecuteNonQueryAsync(cancellationToken);

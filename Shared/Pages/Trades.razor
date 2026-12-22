@@ -8,23 +8,25 @@
 
 <PageTitle>Trades | @Brand</PageTitle>
 
-<div class="d-flex justify-content-center">
-    <h1>Trades</h1>    
-</div>
+<div class="trades-page">
+    <header class="trades-page-header">
+        <p class="trades-eyebrow">LEAGUE HISTORY</p>
+        <h1>Trades</h1>
+    </header>
 
 @if (_isLoading)
 {
-    <div class="d-flex justify-content-center">
-        <Spinner Type="SpinnerType.Dots" Class="me-3" Color="SpinnerColor.Primary" Size="SpinnerSize.Large" />
+    <div class="trades-loading">
+        <Spinner Type="SpinnerType.Dots" Color="SpinnerColor.Primary" Size="SpinnerSize.Large" />
     </div>
 } 
 else if(_trades.Count == 0)
 {
-    <div>No Trades Found...</div>
+    <div class="trade-empty-state">No trades found.</div>
 }
 else
 {
-    <div style="margin-top: 2rem;" class="d-flex flex-wrap gap-2 align-items-center mb-3 justify-content-center">
+        <div class="trade-toolbar">
         <div class="dropdown">
             <button class="btn btn-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                 @GetDropdownLabel(_selectedRosterId1)
@@ -85,20 +87,19 @@ else
             </ul>
         </div>
 
-        <div class="d-flex gap-2 align-items-center">
+        <div class="trade-date-filter">
             <label for="FromDate" class="form-label mb-0">From</label>
             <input id="FromDate" class="form-control" type="date" @bind="_fromDate" @bind:format="yyyy-MM-dd" @bind:after="() => _pageIndex = 0" />
         </div>
-        <div class="d-flex gap-2 align-items-center">
+        <div class="trade-date-filter">
             <label for="ToDate" class="form-label mb-0">To</label>
             <input id="ToDate" class="form-control" type="date" @bind="_toDate" @bind:format="yyyy-MM-dd" @bind:after="() => _pageIndex = 0" /> 
         </div>
-        <span class="bi-arrow-clockwise-icon" title="Reset all filters" @onclick="ResetFilters"></span>
-    </div>
-    <div style="margin-bottom: .5rem;" class="d-flex justify-content-center">   
-        Count: @TradeCount
-    </div>
-    <nav aria-label="Trades pagination">
+        <span class="bi-arrow-clockwise-icon trade-reset" title="Reset all filters" @onclick="ResetFilters"></span>
+        </div>
+
+        <div class="trade-results-summary">Showing <strong>@TradeCount</strong> trades</div>
+        <nav class="trade-pagination" aria-label="Trades pagination">
         <ul class="pagination justify-content-center">
             <li class="page-item @(_pageIndex == 0 ? "disabled" : "")">
                 <button class="page-link" @onclick="PrevPage" aria-label="Previous">
@@ -119,15 +120,19 @@ else
                 </button>
             </li>
         </ul>
-    </nav>
-    <div class="d-flex justify-content-center">
-    <div class="teams-container">
+        </nav>
+        <div class="trades-list">
         @foreach (var trade in PagedTrades.Where(ShouldShowTrade))
         {
             var allTradeAdds = trade.Adds?.Keys.ToHashSet() ?? new HashSet<string>();
-                <div class="row g-2 mt-5 justify-content-center">
-                    <div class="row align-items-stretch border-3 border rounded border common-container">
-                    <div style="font-family: 'F1';" class="d-flex mt-3 justify-content-center">@(DateTimeOffset.FromUnixTimeMilliseconds(@trade.Created).ToLocalTime().ToString("MM/dd/yyyy hh:mm tt"))</div>
+                <article class="trade-card">
+                    <header class="trade-card-header">
+                        <time class="trade-card-date" datetime="@DateTimeOffset.FromUnixTimeMilliseconds(trade.Created).ToString("O")">
+                            @DateTimeOffset.FromUnixTimeMilliseconds(trade.Created).ToLocalTime().ToString("MMM d, yyyy 'at' h:mm tt")
+                        </time>
+                        <span class="trade-card-type">TRADE</span>
+                    </header>
+                    <div class="trade-sides">
                     @foreach (var team in trade.ConsenterIds ?? [])
                     {
                         var ownerId = DataLookups.GetOwnerId(team);
@@ -149,27 +154,26 @@ else
                             .Where(w => w.Receiver == team)
                             .ToList() ?? new();
                         
-                        <div class="col-12 col-md-6">
-                            <div class="p-2 w-100 h-100">
-                                <div class="d-flex justify-content-center">
-                                    <img class="owner-avatar" src="@DataLookups.GetOwnerAvatar(ownerId)">
-                                </div>
-                                <div class="d-flex justify-content-center" style="color:#d6d6d6;margin-bottom: 1rem;font-family: 'F1';">@DataLookups.GetTeamName(team)</div>
-                                <div class="d-flex flex-column gap-2 mt-2 align-items-center">
+                        <section class="trade-team">
+                                <header class="trade-team-header">
+                                    <img class="owner-avatar" src="@DataLookups.GetOwnerAvatar(ownerId)" alt="" />
+                                    <h2>@DataLookups.GetTeamName(team)</h2>
+                                </header>
+                                <div class="trade-assets">
                                     @if (teamAdds.Any())
                                     {
-                                        <div class="d-flex flex-wrap gap-2 justify-content-center w-100">
+                                        <div class="trade-asset-list">
                                             @foreach (var playerId in teamAdds)
                                             {
                                                 var player = PlayersLookups.PlayerById.TryGetValue(playerId, out var p) ? p : null;
                                                 if (player is not null)
                                                 {
-                                                    <span class="badge text-success border border-success frosty-bg d-inline-flex align-items-center gap-1">
-                                                        <span style="font-size: x-large;">+</span>
-                                                        <span class="player-image" style="background-image: url(https://sleepercdn.com/content/nfl/players/thumb/@(player.PlayerId).jpg), url(https://sleepercdn.com/images/v2/icons/player_default.webp);border-color:var(--@(player.Position?.ToUpper()))">
+                                                    <span class="trade-asset trade-asset-add">
+                                                        <span class="trade-asset-marker">+</span>
+                                                        <span class="player-image trade-player-image" style="background-image: url(https://sleepercdn.com/content/nfl/players/thumb/@(player.PlayerId).jpg), url(https://sleepercdn.com/images/v2/icons/player_default.webp);border-color:var(--@(player.Position?.ToUpper()))">
                                                             <img class="player-team-logo" src="@PlayersLookups.GetNFLTeamImageUrl(player.Team)" />
                                                         </span>
-                                                        <span style="color: #d6d6d6;">@player.Firstname @player.Lastname</span>
+                                                        <span class="trade-asset-label">@player.Firstname @player.Lastname</span>
                                                     </span>
                                                 }
                                             }
@@ -178,18 +182,18 @@ else
 
                                     @if ((teamDrops ?? []).Any(id => !allTradeAdds.Contains(id)))
                                     {
-                                        <div class="d-flex flex-wrap gap-2 justify-content-center w-100">
+                                        <div class="trade-asset-list">
                                             @foreach (var playerId in (teamDrops ?? []).Where(id => !allTradeAdds.Contains(id)))
                                             {
                                                 var player = PlayersLookups.PlayerById.TryGetValue(playerId, out var p) ? p : null;
                                                 if (player is not null)
                                                 {
-                                                    <span class="badge frosty-bg text-danger border border-danger d-inline-flex align-items-center gap-1">
-                                                    <span style="font-size: x-large;">-</span>
-                                                        <span class="player-image" style="background-image: url(https://sleepercdn.com/content/nfl/players/thumb/@(player.PlayerId).jpg), url(https://sleepercdn.com/images/v2/icons/player_default.webp)">
+                                                    <span class="trade-asset trade-asset-drop">
+                                                        <span class="trade-asset-marker">-</span>
+                                                        <span class="player-image trade-player-image" style="background-image: url(https://sleepercdn.com/content/nfl/players/thumb/@(player.PlayerId).jpg), url(https://sleepercdn.com/images/v2/icons/player_default.webp)">
                                                             <img class="player-team-logo" src="@PlayersLookups.GetNFLTeamImageUrl(player.Team)" />
                                                         </span>
-                                                        <span style="color: #d6d6d6;">@player.Firstname @player.Lastname</span>
+                                                        <span class="trade-asset-label">@player.Firstname @player.Lastname</span>
                                                     </span>
                                                 }
                                             }
@@ -198,56 +202,48 @@ else
 
                                     @if (teamPicks.Any())
                                     {
-                                        <div class="d-flex flex-wrap gap-2 justify-content-center w-100">
+                                        <div class="trade-asset-list">
                                             @foreach (var pick in teamPicks)
                                             {
-                                                <div class="d-flex align-items-center">
-                                                    <div class="d-inline-block">
-                                                        <span class="badge frosty-bg text-info border border-info d-inline-flex flex-column align-items-center text-nowrap">
+                                                <span class="trade-asset trade-asset-pick">
                                                             <span class="d-inline-flex align-items-center gap-1">
                                                                 <span>Pick:</span>
-                                                                <span style="color: #d6d6d6;">@GetTradePickLabel(pick)</span>
+                                                                <span class="trade-asset-label">@GetTradePickLabel(pick)</span>
                                                                 @if(pick.RosterId != pick.PreviousOwnerId && !_draftInfoBySeason.TryGetValue(pick.Season ?? "", out var info))
                                                                 {
-                                                                    <span class="text-center">
+                                                                    <span class="trade-pick-via">
                                                                         @($"via {DataLookups.GetTeamName(pick.RosterId)}")
                                                                     </span>
                                                                 }
                                                             </span>
-                                                        </span>
-                                                    </div>
-                                                </div>
+                                                </span>
                                             }
                                         </div>
                                     }
 
                                     @if (teamBudget.Any())
                                     {
-                                        <div class="d-flex flex-wrap gap-2 justify-content-center w-100">
+                                        <div class="trade-asset-list">
                                             @foreach (var waiver in teamBudget)
                                             {
-                                                <div class="d-flex align-items-center">
-                                                    <div class="d-inline-block">
-                                                        <span class="badge frosty-bg text-warning border border-warning d-inline-flex align-items-center gap-1">
+                                                <span class="trade-asset trade-asset-budget">
                                                             <span>Waiver:</span>
-                                                            <span style="color: #d6d6d6;">$@waiver.Amount</span>
-                                                        </span>
-                                                    </div>
-                                                </div>
+                                                            <span class="trade-asset-label">$@waiver.Amount</span>
+                                                </span>
                                             }
                                         </div>
                                     }
                                 </div>
-                            </div>
-                        </div>
+                        </section>
                     
                     }
                 </div>
-            </div>
+                    <div class="trade-evaluation-slot"></div>
+                </article>
         }
-    </div>
-    </div>
+        </div>
 }
+</div>
 
 
 
