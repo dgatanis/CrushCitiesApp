@@ -76,7 +76,7 @@ else
                             </div>
 
                             <div class="champion-player-section">
-                                <div class="champion-player-label">Finals high scorer</div>
+                                <div class="champion-player-label">King of the Finals</div>
                                 <a class="champion-player-link"
                                    href="@BuildMatchupsUrl(winningMatchup.Season, winningMatchup.Week, winnerId)"
                                    aria-label="View @highScorerPlayer.Firstname @highScorerPlayer.Lastname in the finals matchup">
@@ -96,37 +96,6 @@ else
                 }
             }
         </section>
-
-        @if (_previousChamps.Count > 0)
-        {
-            <section class="legacy-champions" aria-label="Previous champions">
-                <div class="legacy-champions-header">
-                    <div>
-                        <p class="champions-eyebrow">THE ARCHIVE</p>
-                        <h2>Previous Champions</h2>
-                    </div>
-                </div>
-                <div class="champions-grid">
-                    @foreach (var season in _previousChamps.OrderByDescending(
-                        entry => int.TryParse(entry.Key, out var year) ? year : int.MinValue))
-                    {
-                        var ownerId = DataLookups.GetOwnerId(season.Value);
-                        <article class="champion-card champion-card-legacy">
-                            <div class="champion-card-header">
-                                <span class="champion-season">Season @season.Key</span>
-                                <span class="champion-badge">Champion</span>
-                            </div>
-                            <div class="champion-team">
-                                <img class="champion-owner-avatar"
-                                     src="@DataLookups.GetOwnerAvatar(ownerId)"
-                                     alt="" />
-                                <h3 class="champion-team-name">@DataLookups.GetTeamName(season.Value)</h3>
-                            </div>
-                        </article>
-                    }
-                </div>
-            </section>
-        }
     </div>
 }
 
@@ -136,7 +105,6 @@ else
     private List<MatchupModel> _matchups = new();
     private List<LeagueModel> _leagues = [];
     private Dictionary<string, List<StatsPlayoffBracketResultModel>> _winnersBrackets = new();
-    private Dictionary<string, int> _previousChamps = new ();
 
     private static string BuildMatchupsUrl(string? season, string? week, int rosterId)
     {
@@ -164,7 +132,6 @@ else
             _leagues = await LeaguesFunctionsAPI.GetLeaguesAsync();
             await PlayersLookups.EnsureLoadedAsync();
             await LoadBracketDataAsync();
-            LoadPreviousChamps();
         }
         catch (Exception ex)
         {
@@ -196,18 +163,6 @@ else
             .GroupBy(bracket => leaguesBySeason[bracket.Season].LeagueId!)
             .ToDictionary(group => group.Key, group => group.ToList());
         _matchups = await matchupsTask;
-    }
-
-    /// <summary>
-    /// Load previous champs 
-    /// </summary>
-    private void LoadPreviousChamps()
-    {
-        // Add season and rosterid for previous champions not included in sleeper data
-        _previousChamps.Add("2023", 10);
-        _previousChamps.Add("2022", 2);
-        _previousChamps.Add("2021", 4);
-        _previousChamps.Add("2020", 7);
     }
 }
 
