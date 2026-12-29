@@ -81,11 +81,7 @@ public static class StatsCalculation
     private static Dictionary<int, int> GetChampionshipCounts(
         IEnumerable<StatsPlayoffBracketResultModel> playoffBrackets)
     {
-        var counts = new Dictionary<int, int>
-        {
-            [1] = 0, [2] = 1, [3] = 0, [4] = 1, [5] = 0,
-            [6] = 0, [7] = 1, [8] = 0, [9] = 0, [10] = 1
-        };
+        var counts = new Dictionary<int, int>{};
 
         foreach (var bracket in playoffBrackets.Where(IsFinalsMatch))
         {
@@ -99,11 +95,7 @@ public static class StatsCalculation
     private static Dictionary<int, int> GetFinalsAppearances(
         IEnumerable<StatsPlayoffBracketResultModel> playoffBrackets)
     {
-        var counts = new Dictionary<int, int>
-        {
-            [1] = 0, [2] = 1, [3] = 2, [4] = 1, [5] = 0,
-            [6] = 0, [7] = 1, [8] = 0, [9] = 0, [10] = 3
-        };
+        var counts = new Dictionary<int, int>{};
 
         foreach (var bracket in playoffBrackets.Where(IsFinalsMatch))
         {
@@ -119,11 +111,7 @@ public static class StatsCalculation
     private static Dictionary<int, int> GetPlayoffAppearances(
         IEnumerable<StatsPlayoffBracketResultModel> playoffBrackets)
     {
-        var counts = new Dictionary<int, int>
-        {
-            [1] = 3, [2] = 4, [3] = 3, [4] = 2, [5] = 1,
-            [6] = 1, [7] = 2, [8] = 3, [9] = 1, [10] = 4
-        };
+        var counts = new Dictionary<int, int>{};
 
         foreach (var seasonGroup in playoffBrackets
                      .Where(bracket => !string.IsNullOrWhiteSpace(bracket.Season))
@@ -162,11 +150,7 @@ public static class StatsCalculation
         IReadOnlyCollection<StatsSeasonByRecordResultModel> seasonRecordRows,
         IReadOnlyCollection<LeagueModel> leagues)
     {
-        var counts = new Dictionary<int, int>
-        {
-            [1] = 0, [2] = 0, [3] = 0, [4] = 2, [5] = 0,
-            [6] = 0, [7] = 1, [8] = 1, [9] = 0, [10] = 0
-        };
+        var counts = new Dictionary<int, int>{};
         var playoffStartBySeason = GetPlayoffStartBySeason(leagues);
 
         foreach (var seasonGroup in seasonRecordRows.GroupBy(row => row.Season))
