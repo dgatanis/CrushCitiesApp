@@ -36,10 +36,10 @@ else
     <div class="matchup-filter-toolbar">
         <div class="matchup-filter-column">
             <div class="dropdown">
-                <button class="btn btn-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                    @GetDropdownLabel(_selectedRosterId1)
+                <button class="btn btn-secondary dropdown-toggle team-filter-toggle @(_selectedRosterId1 != -1 ? "is-selected" : "")" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="@($"First team: {GetDropdownLabel(_selectedRosterId1)}")">
+                    <span class="team-filter-label">@GetDropdownLabel(_selectedRosterId1)</span>
                 </button>
-                <ul class="dropdown-menu">
+                <ul class="dropdown-menu app-dropdown-menu team-filter-menu">
                     @if (_rosters is not null && _rosters.Count > 0)
                     {
                         @foreach (var roster in _rosters.Where(r => (_selectedRosterId2 == -1 || r.RosterId != _selectedRosterId2) && r.RosterId != _selectedRosterId1)
@@ -50,11 +50,11 @@ else
                                     @DataLookups.GetTeamName(roster.RosterId)
                                 </button>
                             </li>
-                            <li><hr class="dropdown-divider"></li>
                         }
+                        <li><hr class="dropdown-divider"></li>
                         <li>
                             <button class="dropdown-item" type="button" @onclick="() => { _selectedRosterId1 = -1; BuildWeekPages(); }">
-                            --Reset--
+                            Reset filter
                             </button>
                         </li>
                     }
@@ -68,10 +68,10 @@ else
 
         <div class="matchup-filter-column">
             <div class="dropdown">
-                <button class="btn btn-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                    @GetDropdownLabel(_selectedRosterId2)
+                <button class="btn btn-secondary dropdown-toggle team-filter-toggle @(_selectedRosterId2 != -1 ? "is-selected" : "")" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="@($"Second team: {GetDropdownLabel(_selectedRosterId2)}")">
+                    <span class="team-filter-label">@GetDropdownLabel(_selectedRosterId2)</span>
                 </button>
-                <ul class="dropdown-menu">
+                <ul class="dropdown-menu app-dropdown-menu team-filter-menu">
                     @if (_rosters is not null && _rosters.Count > 0)
                     {
                         @foreach (var roster in _rosters.Where(r => (_selectedRosterId1 == -1 || r.RosterId != _selectedRosterId1) && r.RosterId != _selectedRosterId2)
@@ -82,11 +82,11 @@ else
                                     @DataLookups.GetTeamName(roster.RosterId)
                                 </button>
                             </li>
-                            <li><hr class="dropdown-divider"></li>
                         }
+                        <li><hr class="dropdown-divider"></li>
                         <li>
                             <button class="dropdown-item" type="button" @onclick="() => { _selectedRosterId2 = -1; BuildWeekPages(); }">
-                            --Reset--
+                            Reset filter
                             </button>
                         </li>
                     }
@@ -135,12 +135,13 @@ else
             var matchupKey = matchupPartition.Key?.ToString() ?? "na";
             var teams = matchupPartition.OrderBy(m => m.RosterId).ToList();
             var matchupCategory = GetMatchupCategory(teams);
+            var isPlayoff = matchupCategory is "Round 1" or "Semis" or "Finals" or "Playoffs";
 
             <article class="matchup-card">
                 @if (matchupCategory is not null)
                 {
                     <div class="matchup-category-row">
-                        <span class="matchup-category @(matchupCategory == "Playoffs" ? "is-playoff" : matchupCategory == "Toilet Bowl" ? "is-consolation" : "")"
+                        <span class="matchup-category @(isPlayoff ? "is-playoff" : matchupCategory == "Toilet Bowl" ? "is-consolation" : "")"
                               title="@(matchupCategory == "Toilet Bowl" ? "Inferred from the winners bracket; may include other placement games." : null)">@matchupCategory</span>
                     </div>
                 }
@@ -152,9 +153,14 @@ else
                         var teamCollapseId = $"collapseTeam{currentPage.Season}_{currentPage.Week}_{matchupKey}";
                         var teamName = DataLookups.GetTeamName(team.RosterId);
                         var teamRecord = GetRecordDisplay(currentPage.Season, currentPage.Week, team.RosterId);
+                        var isWeeklyHighScorer = IsWeeklyHighScorer(team);
                         <div class="matchup-team-col">
                             <div class="matchup-team-card">
-                                <button class="matchup-team-toggle" type="button" data-bs-toggle="collapse" data-bs-target="@($"#{teamCollapseId}")" aria-expanded="false" aria-controls="@teamCollapseId">
+                                <button class="matchup-team-toggle @(isWeeklyHighScorer ? "has-weekly-high" : "")" type="button" data-bs-toggle="collapse" data-bs-target="@($"#{teamCollapseId}")" aria-expanded="false" aria-controls="@teamCollapseId">
+                                    @if (isWeeklyHighScorer)
+                                    {
+                                        <span class="matchup-weekly-high" title="Highest score in the league this week">Weekly high</span>
+                                    }
                                     <span class="matchup-team-identity">
                                         @if (roster is not null && !string.IsNullOrWhiteSpace(roster.OwnerId))
                                         {
@@ -282,6 +288,11 @@ else
                                 <td>@headToHead.Second.AveragePoints.ToString("0.00")</td>
                             </tr>
                             <tr>
+                                <th scope="row">Weekly highs against opponent</th>
+                                <td>@headToHead.First.WeeklyHighs</td>
+                                <td>@headToHead.Second.WeeklyHighs</td>
+                            </tr>
+                            <tr>
                                 <th scope="row">Biggest blowout win</th>
                                 <td>@FormatBiggestWin(headToHead.First.BiggestWin)</td>
                                 <td>@FormatBiggestWin(headToHead.Second.BiggestWin)</td>
@@ -309,6 +320,10 @@ else
                 {
                     <p class="head-to-head-note">Playoff records are incomplete: playoff settings or week are missing for @headToHead.UnknownPlayoffCount meeting(s).</p>
                 }
+                @if (headToHead.UnknownWeeklyHighCount > 0)
+                {
+                    <p class="head-to-head-note">Weekly high counts are incomplete: season, week, or playoff settings are missing for @headToHead.UnknownWeeklyHighCount meeting(s).</p>
+                }
             }
         </div>
     </section>
@@ -332,6 +347,7 @@ else
     private string Brand => string.IsNullOrWhiteSpace(AppBrand) ? "FFL" : AppBrand;
     private List<MatchupModel> _matchups = [];
     private Dictionary<string, int> _playoffStartByLeague = new(StringComparer.Ordinal);
+    private Dictionary<(string LeagueId, string Season, string Week), double> _weeklyHighScores = [];
     private Dictionary<string, List<string>> _starterPositionsByLeague = new(StringComparer.Ordinal);
     private Dictionary<string, string> _leagueBySeason = new(StringComparer.Ordinal);
     private List<StatsPlayoffBracketResultModel> _winnersBrackets = [];
@@ -399,7 +415,8 @@ else
         var bracketsTask = StatsFunctionsAPI.GetPlayoffBracketsAsync();
         await Task.WhenAll(matchupsTask, seasonRecordsTask, leaguesTask, bracketsTask);
 
-        _matchups = (await matchupsTask)
+        var allMatchups = await matchupsTask;
+        _matchups = allMatchups
             .Where(matchup => matchup.MatchupId is not null)
             .ToList();
         var leagues = await leaguesTask;
@@ -417,6 +434,15 @@ else
                 && league.Settings is not null && league.Settings.PlayoffWeekStart > 0)
             .GroupBy(league => league.LeagueId!)
             .ToDictionary(group => group.Key, group => group.First().Settings!.PlayoffWeekStart, StringComparer.Ordinal);
+        _weeklyHighScores = allMatchups
+            .Where(matchup => !string.IsNullOrWhiteSpace(matchup.LeagueId)
+                && !string.IsNullOrWhiteSpace(matchup.Season)
+                && !string.IsNullOrWhiteSpace(matchup.Week)
+                && _playoffStartByLeague.TryGetValue(matchup.LeagueId, out var playoffStart)
+                && int.TryParse(matchup.Week, out var week)
+                && week < playoffStart)
+            .GroupBy(matchup => (matchup.LeagueId!, matchup.Season!, matchup.Week!))
+            .ToDictionary(group => group.Key, group => group.Max(matchup => matchup.Points));
         _leagueBySeason = leagues
             .Where(league => !string.IsNullOrWhiteSpace(league.Season) && !string.IsNullOrWhiteSpace(league.LeagueId))
             .GroupBy(league => league.Season!)
@@ -426,6 +452,11 @@ else
         _recordsBySeason = StatsCalculation.BuildRecordsBySeason(await seasonRecordsTask);
         BuildWeekPages();
     }
+
+    private bool IsWeeklyHighScorer(MatchupModel matchup) =>
+        matchup.LeagueId is not null && matchup.Season is not null && matchup.Week is not null
+        && _weeklyHighScores.TryGetValue((matchup.LeagueId, matchup.Season, matchup.Week), out var highScore)
+        && matchup.Points == highScore;
 
     private string? GetMatchupCategory(List<MatchupModel> teams)
     {
@@ -461,7 +492,13 @@ else
 
         if (bracketMatch is not null)
         {
-            return bracketMatch.PlacementGame > 1 ? "Placement Game" : "Playoffs";
+            return bracketMatch.PlacementGame > 1 ? "Placement Game" : bracketMatch.Round switch
+            {
+                1 => "Round 1",
+                2 => "Semis",
+                3 => "Finals",
+                _ => "Playoffs"
+            };
         }
 
         return roundBrackets.Any(bracket =>
@@ -736,28 +773,36 @@ else
 
         var playoffMeetings = new List<HeadToHeadMeeting>();
         var unknownPlayoffCount = 0;
+        var unknownWeeklyHighCount = 0;
         foreach (var meeting in meetings)
         {
-            if (meeting.First.LeagueId is null
+            if (string.IsNullOrWhiteSpace(meeting.First.LeagueId)
                 || !_playoffStartByLeague.TryGetValue(meeting.First.LeagueId, out var playoffStart)
                 || !int.TryParse(meeting.First.Week, out var week))
             {
                 unknownPlayoffCount++;
+                unknownWeeklyHighCount++;
             }
             else if (week >= playoffStart)
             {
                 playoffMeetings.Add(meeting);
+            }
+            else if (string.IsNullOrWhiteSpace(meeting.First.Season)
+                || !_weeklyHighScores.ContainsKey((meeting.First.LeagueId, meeting.First.Season, meeting.First.Week!)))
+            {
+                unknownWeeklyHighCount++;
             }
         }
 
         _headToHead = new HeadToHeadSummary(
             meetings.Count,
             unknownPlayoffCount,
+            unknownWeeklyHighCount,
             BuildTeamHeadToHead(meetings, playoffMeetings, firstTeam: true),
             BuildTeamHeadToHead(meetings, playoffMeetings, firstTeam: false));
     }
 
-    private static HeadToHeadTeamSummary BuildTeamHeadToHead(
+    private HeadToHeadTeamSummary BuildTeamHeadToHead(
         List<HeadToHeadMeeting> meetings,
         List<HeadToHeadMeeting> playoffMeetings,
         bool firstTeam)
@@ -790,6 +835,7 @@ else
         return new HeadToHeadTeamSummary(
             GetRecord(teamGames),
             teamGames.Count > 0 ? teamGames.Average(game => game.Team.Points) : 0,
+            teamGames.Count(game => IsWeeklyHighScorer(game.Team)),
             teamGames.Where(game => game.Team.Points > game.Opponent.Points)
                 .OrderByDescending(game => game.Team.Points - game.Opponent.Points).FirstOrDefault(),
             GetRecord(playoffGames),
@@ -849,6 +895,7 @@ else
     private sealed record HeadToHeadTeamSummary(
         HeadToHeadRecord Record,
         double AveragePoints,
+        int WeeklyHighs,
         HeadToHeadGame? BiggestWin,
         HeadToHeadRecord PlayoffRecord,
         StarterPerformance? HighestScorer,
@@ -857,6 +904,7 @@ else
     private sealed record HeadToHeadSummary(
         int MeetingCount,
         int UnknownPlayoffCount,
+        int UnknownWeeklyHighCount,
         HeadToHeadTeamSummary First,
         HeadToHeadTeamSummary Second);
 
@@ -937,7 +985,10 @@ else
 
     private string GetWeekLabel(string season, string week)
     {
-        var playoffStart = season == "2020" ? 14 : 15;
+        var playoffStart = _leagueBySeason.TryGetValue(season, out var leagueId)
+            && _playoffStartByLeague.TryGetValue(leagueId, out var configuredStart)
+                ? configuredStart
+                : season == "2020" ? 14 : 15;
         return int.TryParse(week, out var weekNumber)
             ? weekNumber == playoffStart ? "Playoffs Round 1"
                 : weekNumber == playoffStart + 1 ? "Semifinals"

@@ -18,6 +18,82 @@ main {
 
 .content {
     padding-top: 1rem;
+    margin-bottom: calc(3.5rem + env(safe-area-inset-bottom)) !important;
+}
+
+.page ::deep .app-dropdown-menu.show {
+    min-width: 13.5rem;
+    max-width: min(22rem, calc(100vw - 2rem));
+    padding: .4rem;
+    border: 1px solid #324154;
+    border-radius: .75rem;
+    background: #0b121b;
+    box-shadow: 0 12px 28px rgb(0 0 0 / 35%);
+}
+
+.page ::deep .app-dropdown-menu .dropdown-item,
+.page ::deep .app-dropdown-menu .dropdown-item-text {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    padding: .55rem .75rem;
+    border-radius: .45rem;
+    color: #dce3eb;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.page ::deep .app-dropdown-menu .dropdown-item:hover,
+.page ::deep .app-dropdown-menu .dropdown-item:focus-visible {
+    background: #1b2b3b;
+    color: #fff;
+}
+
+.page ::deep .app-dropdown-menu .dropdown-item:focus-visible {
+    outline: 2px solid #e2c36e;
+    outline-offset: -2px;
+}
+
+.page ::deep .app-dropdown-menu .dropdown-item.active {
+    background: #263d4c;
+    color: #fff;
+    font-weight: 700;
+}
+
+.page ::deep .app-dropdown-menu .dropdown-divider {
+    margin: .35rem 0;
+    border-color: #324154;
+}
+
+.page ::deep .team-filter-menu.show {
+    max-height: min(18rem, 55vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.page ::deep .btn.team-filter-toggle {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    text-align: left;
+}
+
+.page ::deep .team-filter-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 576px) {
+    .page ::deep .team-filter-menu.show {
+        width: 100%;
+        min-width: 0;
+    }
 }
 
 ::deep h1 {
@@ -26,69 +102,149 @@ main {
   color: #333;
 }
 
-span.me-5.small {
-    color: #d5d5d5;
+.ticker {
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid #263d4c;
+    background: #05090f;
+    color: #dce3eb;
+    box-shadow: 0 -4px 18px rgb(0 0 0 / 20%);
 }
 
-.ticker {
-  overflow: hidden;
-  white-space: nowrap;
-  padding-bottom: env(safe-area-inset-bottom);
+.ticker-label {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    padding: .65rem .85rem;
+    border-right: 1px solid #324154;
+    background: #101c27;
+    color: #e2c36e;
+    font-size: .65rem;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+.ticker-viewport {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+}
+
+.ticker-viewport::-webkit-scrollbar {
+    display: none;
+}
+
+.ticker-viewport:focus-visible {
+    outline: 2px solid #e2c36e;
+    outline-offset: -2px;
 }
 
 .ticker-track {
-  display: inline-flex;
-  align-items: baseline;
-  width: max-content;
-  gap: 2.5rem;
-  animation: ticker-scroll 240s linear infinite;
+    display: flex;
+    width: max-content;
+    animation: ticker-scroll 240s linear infinite;
 }
 
-.ticker-type {
-  font-size: .7rem;
+.ticker-viewport:hover .ticker-track,
+.ticker-viewport:focus-within .ticker-track {
+    animation-play-state: paused;
 }
 
-.ticker-dropped-details {
-  color: #dd7f7f;
+.ticker-status {
+    display: block;
+    padding: .65rem .85rem;
+    color: #a4b1bf;
+    font-size: .75rem;
 }
 
-.ticker-added-details {
-  color: #bbf7cfcc;
+.ticker ::deep .ticker-segment {
+    display: flex;
+    width: max-content;
+    align-items: center;
+    gap: 1rem;
+    padding: .45rem 1rem;
+    white-space: nowrap;
 }
 
-.ticker.fixed-bottom.bg-dark.text-light.py-1 {
-    background: #05090f !important;
-    border: 2px solid black;
-    border-bottom: none;
-    border-left: none;
-    border-right: none;
+.ticker ::deep .ticker-line {
+    display: inline-flex;
+    align-items: center;
+    gap: .6rem;
+    padding-right: 1rem;
+    border-right: 1px solid #263241;
+    font-size: .75rem;
 }
 
-::deep .ticker-team { font-size: .85rem; font-family: 'F2'; }
-::deep .ticker-details { font-size: .75rem !important; margin-right:.2rem; }
-::deep .ticker-added { color: var(--added); font-size: .8rem; margin-right: -.2rem;}
-::deep .ticker-dropped { color: var(--dropped); font-size: .8rem; margin-right: -.2rem;}
-::deep .ticker-added-trade { color: var(--added); font-size: .8rem;}
-
-.ticker-line {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.5rem;
+.ticker ::deep .ticker-type {
+    padding: .2rem .4rem;
+    border: 1px solid #324154;
+    border-radius: .35rem;
+    background: #101c27;
+    color: #b9c7d5;
+    font-size: .62rem;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
 }
 
-.ticker-segment {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 2.5rem;
+.ticker ::deep .ticker-teams,
+.ticker ::deep .ticker-team-entry {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .3rem;
 }
 
-.transaction-date {
-  font-size: .7rem;
+.ticker ::deep .ticker-team-entry + .ticker-team-entry::before {
+    margin: 0 .25rem;
+    color: #8190a0;
+    content: "\2022";
+}
+
+.ticker ::deep .ticker-team {
+    color: #f2f4f7;
+    font-weight: 700;
+}
+
+.ticker ::deep .ticker-added,
+.ticker ::deep .ticker-added-details {
+    color: #9de7b8;
+}
+
+.ticker ::deep .ticker-dropped,
+.ticker ::deep .ticker-dropped-details {
+    color: #ffa3a3;
+}
+
+.ticker ::deep .transaction-date {
+    color: #8d9ba9;
+    font-size: .68rem;
 }
 
 @keyframes ticker-scroll {
-  0%   { transform: translate3d(100vw, 0, 0); }
-  100% { transform: translate3d(-50%, 0, 0); }
+    to { transform: translate3d(-50%, 0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ticker-track {
+        animation: none;
+    }
+
+    .ticker-duplicate {
+        display: none;
+    }
+
+    .ticker-viewport {
+        scrollbar-width: thin;
+    }
+
+    .ticker-viewport::-webkit-scrollbar {
+        display: initial;
+    }
 }
 
 @font-face {

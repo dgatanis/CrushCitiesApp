@@ -48,6 +48,11 @@
     background: #05090f;
 }
 
+.trade-toolbar .dropdown {
+    width: 12rem;
+    max-width: 100%;
+}
+
 .trade-toolbar .btn-secondary {
     min-width: 10rem;
     border: 1px solid #263241 !important;
@@ -62,9 +67,9 @@
     opacity: 1;
 }
 
-.trade-toolbar .dropdown-menu {
-    max-height: 18rem;
-    overflow-y: auto;
+.trade-toolbar .btn-secondary:focus-visible {
+    outline: 2px solid #e2c36e;
+    outline-offset: 2px;
 }
 
 .trade-date-filter {
@@ -98,6 +103,13 @@
 .trade-player-filter .form-control:focus {
     border-color: #687f9b;
     box-shadow: 0 0 0 .15rem rgb(104 127 155 / 25%);
+}
+
+.trade-toolbar .btn-secondary.is-selected,
+.trade-date-filter .form-control.is-selected,
+.trade-player-filter .form-control.is-selected {
+    border-color: #3e6e75 !important;
+    background: #12282e !important;
 }
 
 .trade-reset {
