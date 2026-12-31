@@ -63,9 +63,4 @@ builder.Services.AddBlazorBootstrap();
 builder.Services.AddRadzenComponents();
 
 var host = builder.Build();
-//Set initial state for models 
-var playersLookups = host.Services.GetRequiredService<PlayersLookups>();
-await playersLookups.EnsureLoadedAsync();
-
-
 await host.RunAsync();

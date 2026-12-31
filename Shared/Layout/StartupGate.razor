@@ -1,0 +1,68 @@
+@using Microsoft.Extensions.Logging
+@using Shared.Services
+@inject PlayersLookups PlayersLookups
+@inject ILogger<StartupGate> Logger
+
+@if (_isReady)
+{
+    @ChildContent
+}
+else
+{
+    <main class="startup-screen">
+        @if (_hasError)
+        {
+            <div role="alert">
+                <h1>Unable to load league data.</h1>
+                <p>Data service may be unavailable or the data service is stll resuming. Please check your connection and try again.</p>
+                <button type="button" class="btn btn-primary" @onclick="LoadAsync">Retry</button>
+            </div>
+        }
+        else
+        {
+            <div role="status" aria-live="polite">
+                <div class="startup-spinner" aria-hidden="true"></div>
+                <h1>Loading league data</h1>
+                @if (_isTakingLonger)
+                {
+                    <p>Connecting to the data service. This may take a moment after a period of inactivity.</p>
+                }
+            </div>
+        }
+    </main>
+}
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private bool _isReady;
+    private bool _hasError;
+    private bool _isTakingLonger;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _hasError = false;
+        _isTakingLonger = false;
+
+        try
+        {
+            var loadTask = PlayersLookups.EnsureLoadedAsync();
+            if (await Task.WhenAny(loadTask, Task.Delay(TimeSpan.FromSeconds(4))) != loadTask)
+            {
+                _isTakingLonger = true;
+                StateHasChanged();
+            }
+
+            await loadTask;
+            _isReady = true;
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Failed to load startup player data.");
+            _hasError = true;
+        }
+    }
+}

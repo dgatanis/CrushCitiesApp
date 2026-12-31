@@ -12,7 +12,6 @@
 <div class="rosters-page">
     <header class="rosters-page-header">
         <div class="rosters-heading-copy">
-            <p class="rosters-eyebrow">LEAGUE OVERVIEW</p>
             <h1>Rosters</h1>
         </div>
     </header>
@@ -210,7 +209,7 @@ else
     private bool _isLoading = true;
     private int _counter = 0;
     private List<RostersModel>? _rosters = new List<RostersModel>();
-    private CollapseMode _collapseMode = CollapseMode.Default;
+    private CollapseMode _collapseMode = CollapseMode.CollapseAll;
 
 
     protected override void OnInitialized()
@@ -292,12 +291,7 @@ else
             return isExpanded;
         }
 
-        return _collapseMode switch
-        {
-            CollapseMode.ExpandAll => true,
-            CollapseMode.CollapseAll => false,
-            _ => section == RosterSection.Starters
-        };
+        return _collapseMode == CollapseMode.ExpandAll;
     }
 
     private string GetButtonCollapseClass(int rosterId, RosterSection section) =>
@@ -317,7 +311,6 @@ else
 
     private enum CollapseMode
     {
-        Default,
         ExpandAll,
         CollapseAll
     }

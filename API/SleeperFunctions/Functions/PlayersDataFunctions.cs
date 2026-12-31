@@ -11,8 +11,10 @@ namespace SleeperFunctions.Functions;
 
 public sealed class PlayersDataFunctions(
     IConfiguration configuration,
-    ILogger<PlayersDataFunctions> logger)
+    ILogger<PlayersDataFunctions> logger,
+    ICacheService cache)
 {
+    private readonly ICacheService _cache = cache;
     private readonly IConfiguration _configuration = configuration;
     private readonly ILogger<PlayersDataFunctions> _logger = logger;
 
@@ -30,6 +32,24 @@ public sealed class PlayersDataFunctions(
 
         try
         {
+            var players = await _cache.GetOrSetAsync(
+                "players",
+                token => LoadPlayersAsync(connectionString, token),
+                cancellationToken);
+
+            return new OkObjectResult(players);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to retrieve players from the database.");
+            throw;
+        }
+    }
+
+    private static async Task<List<PlayerLiteModel>> LoadPlayersAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
             await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
@@ -59,13 +79,7 @@ public sealed class PlayersDataFunctions(
                 });
             }
 
-            return new OkObjectResult(players);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "Failed to retrieve players from the database.");
-            throw;
-        }
+            return players;
     }
 
     private static string? GetNullableString(SqlDataReader reader, int ordinal) =>

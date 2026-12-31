@@ -12,8 +12,10 @@ namespace SleeperFunctions.Functions;
 
 public sealed class StatsDataFunctions(
     IConfiguration configuration,
-    ILogger<StatsDataFunctions> logger)
+    ILogger<StatsDataFunctions> logger,
+    ICacheService cache)
 {
+    private readonly ICacheService _cache = cache;
     private readonly IConfiguration _configuration = configuration;
     private readonly ILogger<StatsDataFunctions> _logger = logger;
 
@@ -31,6 +33,24 @@ public sealed class StatsDataFunctions(
 
         try
         {
+            var stats = await _cache.GetOrSetAsync(
+                "stats",
+                token => LoadStatsAsync(connectionString, token),
+                cancellationToken);
+
+            return new OkObjectResult(stats);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to retrieve statistics from the database.");
+            throw;
+        }
+    }
+
+    private static async Task<StatsDashboardModel> LoadStatsAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
             await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
@@ -154,13 +174,7 @@ public sealed class StatsDataFunctions(
                     cancellationToken)
             };
 
-            return new OkObjectResult(stats);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "Failed to retrieve statistics from the database.");
-            throw;
-        }
+            return stats;
     }
 
     [Function("GetSeasonByRecordsAsync")]
@@ -177,6 +191,24 @@ public sealed class StatsDataFunctions(
 
         try
         {
+            var records = await _cache.GetOrSetAsync(
+                "stats/season-by-record",
+                token => LoadSeasonByRecordsAsync(connectionString, token),
+                cancellationToken);
+
+            return new OkObjectResult(records);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to retrieve season-by-record statistics from the database.");
+            throw;
+        }
+    }
+
+    private static async Task<List<StatsSeasonByRecordResultModel>> LoadSeasonByRecordsAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
             await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
@@ -195,13 +227,7 @@ public sealed class StatsDataFunctions(
                 },
                 cancellationToken);
 
-            return new OkObjectResult(records);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "Failed to retrieve season-by-record statistics from the database.");
-            throw;
-        }
+            return records;
     }
 
     [Function("GetTradeParticipantsForStatsAsync")]
@@ -218,6 +244,24 @@ public sealed class StatsDataFunctions(
 
         try
         {
+            var trades = await _cache.GetOrSetAsync(
+                "stats/trades",
+                token => LoadTradeParticipantsAsync(connectionString, token),
+                cancellationToken);
+
+            return new OkObjectResult(trades);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to retrieve trade statistics from the database.");
+            throw;
+        }
+    }
+
+    private static async Task<List<StatsTradeResultModel>> LoadTradeParticipantsAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
             await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
@@ -230,13 +274,7 @@ public sealed class StatsDataFunctions(
                 },
                 cancellationToken);
 
-            return new OkObjectResult(trades);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "Failed to retrieve trade statistics from the database.");
-            throw;
-        }
+            return trades;
     }
 
     [Function("GetPlayoffBracketsForStatsAsync")]
@@ -253,6 +291,24 @@ public sealed class StatsDataFunctions(
 
         try
         {
+            var brackets = await _cache.GetOrSetAsync(
+                "stats/playoff-brackets",
+                token => LoadPlayoffBracketsAsync(connectionString, token),
+                cancellationToken);
+
+            return new OkObjectResult(brackets);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to retrieve playoff bracket statistics from the database.");
+            throw;
+        }
+    }
+
+    private static async Task<List<StatsPlayoffBracketResultModel>> LoadPlayoffBracketsAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
             await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
@@ -271,13 +327,7 @@ public sealed class StatsDataFunctions(
                 },
                 cancellationToken);
 
-            return new OkObjectResult(brackets);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "Failed to retrieve playoff bracket statistics from the database.");
-            throw;
-        }
+            return brackets;
     }
 
     private static async Task<List<T>> ReadRowsAsync<T>(

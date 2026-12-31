@@ -13,8 +13,10 @@ namespace SleeperFunctions.Functions;
 
 public sealed class MatchupsDataFunctions(
     IConfiguration configuration,
-    ILogger<MatchupsDataFunctions> logger)
+    ILogger<MatchupsDataFunctions> logger,
+    ICacheService cache)
 {
+    private readonly ICacheService _cache = cache;
     private readonly IConfiguration _configuration = configuration;
     private readonly ILogger<MatchupsDataFunctions> _logger = logger;
 
@@ -39,6 +41,25 @@ public sealed class MatchupsDataFunctions(
 
         try
         {
+            var matchups = await _cache.GetOrSetAsync(
+                includeAll ? "matchups:all" : "matchups",
+                token => LoadMatchupsAsync(connectionString, includeAll, token),
+                cancellationToken);
+
+            return new OkObjectResult(matchups);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to retrieve matchups from the database.");
+            throw;
+        }
+    }
+
+    private static async Task<List<MatchupModel>> LoadMatchupsAsync(
+        string connectionString,
+        bool includeAll,
+        CancellationToken cancellationToken)
+    {
             await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
@@ -68,13 +89,7 @@ public sealed class MatchupsDataFunctions(
                 });
             }
 
-            return new OkObjectResult(matchups);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "Failed to retrieve matchups from the database.");
-            throw;
-        }
+            return matchups;
     }
 
     private static T? DeserializeJson<T>(SqlDataReader reader, int ordinal)

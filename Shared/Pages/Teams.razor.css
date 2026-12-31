@@ -142,7 +142,7 @@
 
 .team-stats {
     display: grid;
-    gap: 1rem;
+    gap: 1.5rem;
     padding: 1rem 0 .2rem;
 }
 
@@ -223,7 +223,6 @@
 .team-chart {
     margin-top: 1rem;
     padding-top: .8rem;
-    border-top: 1px solid #202b38;
 }
 
 .team-chart-title {

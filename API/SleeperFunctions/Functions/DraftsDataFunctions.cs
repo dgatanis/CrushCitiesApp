@@ -12,8 +12,10 @@ namespace SleeperFunctions.Functions;
 
 public sealed class DraftsDataFunctions(
     IConfiguration configuration,
-    ILogger<DraftsDataFunctions> logger)
+    ILogger<DraftsDataFunctions> logger,
+    ICacheService cache)
 {
+    private readonly ICacheService _cache = cache;
     private readonly IConfiguration _configuration = configuration;
     private readonly ILogger<DraftsDataFunctions> _logger = logger;
 
@@ -31,6 +33,24 @@ public sealed class DraftsDataFunctions(
 
         try
         {
+            var result = await _cache.GetOrSetAsync(
+                "drafts",
+                token => LoadDraftDataAsync(connectionString, token),
+                cancellationToken);
+
+            return new OkObjectResult(result);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to retrieve draft data from the database.");
+            throw;
+        }
+    }
+
+    private static async Task<DraftsDatabaseResultModel> LoadDraftDataAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
             await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
@@ -77,17 +97,23 @@ public sealed class DraftsDataFunctions(
                 },
                 cancellationToken);
 
-            return new OkObjectResult(new DraftsDatabaseResultModel
+            var rookieRankings = await ReadRowsAsync(
+                connection,
+                "dbo.GetDraftRookieRankings",
+                reader => new RookieRankingResponse(
+                    reader.GetString(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    reader.GetString(4)),
+                cancellationToken);
+
+            return new DraftsDatabaseResultModel
             {
                 Drafts = drafts,
-                DraftPicks = draftPicks
-            });
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "Failed to retrieve draft data from the database.");
-            throw;
-        }
+                DraftPicks = draftPicks,
+                RookieRankings = rookieRankings
+            };
     }
 
     private static async Task<List<T>> ReadRowsAsync<T>(

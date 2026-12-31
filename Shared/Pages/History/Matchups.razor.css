@@ -334,12 +334,59 @@
     gap: 0.35rem;
 }
 
+.matchup-week-nav {
+    display: flex;
+    width: 100%;
+    flex: 0 0 100%;
+    align-items: center;
+    justify-content: center;
+    gap: .75rem;
+    padding-top: .9rem;
+    border-top: 1px solid #202b38;
+}
+
+.matchup-week-button {
+    display: grid;
+    width: 2.4rem;
+    height: 2.4rem;
+    flex: 0 0 2.4rem;
+    place-items: center;
+    border: 1px solid #263241;
+    border-radius: .65rem;
+    background: #0b121b;
+    color: #dce3eb;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.matchup-week-button:hover:not(:disabled) {
+    border-color: #50647b;
+    background: #0c151f;
+}
+
+.matchup-week-button:focus-visible {
+    outline: 2px solid #e2c36e;
+    outline-offset: 2px;
+}
+
+.matchup-week-button:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
 .matchup-week-indicator {
+    min-width: 9rem;
     padding: 0.35rem 0.8rem;
     border-radius: 0.8rem;
     border: 1px solid rgba(110, 190, 210, 0.45);
     box-shadow: 0 0 0 rgba(110, 190, 210, 0.15);
+    color: #dce3eb;
+    text-align: center;
     animation: matchup-week-pop 0.45s ease-out;
+}
+
+.matchup-week-season {
+    font-weight: 700;
 }
 
 .head-to-head-panel {
