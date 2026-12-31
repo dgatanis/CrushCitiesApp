@@ -28,10 +28,10 @@ else
 {
         <div class="trade-toolbar">
         <div class="dropdown">
-            <button class="btn btn-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                @GetDropdownLabel(_selectedRosterId1)
+            <button class="btn btn-secondary dropdown-toggle team-filter-toggle @(_selectedRosterId1 != -1 ? "is-selected" : "")" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="@($"First team: {GetDropdownLabel(_selectedRosterId1)}")">
+                <span class="team-filter-label">@GetDropdownLabel(_selectedRosterId1)</span>
             </button>
-            <ul class="dropdown-menu">
+            <ul class="dropdown-menu app-dropdown-menu team-filter-menu">
                 @if (_rosters is not null && _rosters.Count > 0)
                 {
                     @foreach (var roster in _rosters.Where(r => (_selectedRosterId2 == -1 || r.RosterId != _selectedRosterId2) && r.RosterId != _selectedRosterId1)
@@ -42,11 +42,11 @@ else
                                 @DataLookups.GetTeamName(roster.RosterId)
                             </button>
                         </li>
-                        <li><hr class="dropdown-divider"></li>
                     }
+                    <li><hr class="dropdown-divider"></li>
                     <li>
                         <button class="dropdown-item" type="button" @onclick="() => {_selectedRosterId1 = -1; _pageIndex = 0;}">
-                        --Reset--
+                        Reset filter
                         </button>
                     </li>
                 }
@@ -58,10 +58,10 @@ else
         </div>
 
         <div class="dropdown">
-            <button class="btn btn-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                @GetDropdownLabel(_selectedRosterId2)
+            <button class="btn btn-secondary dropdown-toggle team-filter-toggle @(_selectedRosterId2 != -1 ? "is-selected" : "")" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="@($"Second team: {GetDropdownLabel(_selectedRosterId2)}")">
+                <span class="team-filter-label">@GetDropdownLabel(_selectedRosterId2)</span>
             </button>
-            <ul class="dropdown-menu">
+            <ul class="dropdown-menu app-dropdown-menu team-filter-menu">
                 @if (_rosters is not null && _rosters.Count > 0)
                 {
                     @foreach (var roster in _rosters.Where(r => (_selectedRosterId1 == -1 || r.RosterId != _selectedRosterId1) && r.RosterId != _selectedRosterId2)
@@ -72,11 +72,11 @@ else
                                 @DataLookups.GetTeamName(roster.RosterId)
                             </button>
                         </li>
-                        <li><hr class="dropdown-divider"></li>
                     }
+                    <li><hr class="dropdown-divider"></li>
                     <li>
                         <button class="dropdown-item" type="button" @onclick="() => {_selectedRosterId2 = -1; _pageIndex = 0;}">
-                        --Reset--
+                        Reset filter
                         </button>
                     </li>
                 }
@@ -89,17 +89,17 @@ else
 
         <div class="trade-player-filter">
             <label for="TradePlayerSearch" class="visually-hidden">Filter trades by added player</label>
-            <input id="TradePlayerSearch" class="form-control" type="search" placeholder="Filter by player"
+            <input id="TradePlayerSearch" class="form-control @(!string.IsNullOrWhiteSpace(_playerSearch) ? "is-selected" : "")" type="search" placeholder="Filter by player"
                    @bind="_playerSearch" @bind:event="oninput" @bind:after="UpdatePlayerFilter" />
         </div>
 
         <div class="trade-date-filter">
             <label for="FromDate" class="form-label mb-0">From</label>
-            <input id="FromDate" class="form-control" type="date" @bind="_fromDate" @bind:format="yyyy-MM-dd" @bind:after="() => _pageIndex = 0" />
+            <input id="FromDate" class="form-control @(_fromDate.HasValue ? "is-selected" : "")" type="date" @bind="_fromDate" @bind:format="yyyy-MM-dd" @bind:after="() => _pageIndex = 0" />
         </div>
         <div class="trade-date-filter">
             <label for="ToDate" class="form-label mb-0">To</label>
-            <input id="ToDate" class="form-control" type="date" @bind="_toDate" @bind:format="yyyy-MM-dd" @bind:after="() => _pageIndex = 0" /> 
+            <input id="ToDate" class="form-control @(_toDate.HasValue ? "is-selected" : "")" type="date" @bind="_toDate" @bind:format="yyyy-MM-dd" @bind:after="() => _pageIndex = 0" />
         </div>
         <span class="bi-arrow-clockwise-icon trade-reset" title="Reset all filters" @onclick="ResetFilters"></span>
         </div>

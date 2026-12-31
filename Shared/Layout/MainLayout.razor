@@ -23,9 +23,24 @@
             @Body
         </article>
 
-        <div class="ticker fixed-bottom bg-dark text-light py-1">
-            <div class="ticker-track">
-                @TickerContent
+        <div class="ticker fixed-bottom">
+            <span class="ticker-label">Latest</span>
+            <div class="ticker-viewport" tabindex="0" role="region" aria-label="Recent league transactions. Focus or hover to pause scrolling.">
+                @if (_isTickerLoading)
+                {
+                    <span class="ticker-status">Loading transactions...</span>
+                }
+                else if (_latestTransactions.Count == 0)
+                {
+                    <span class="ticker-status">No recent transactions</span>
+                }
+                else
+                {
+                    <div class="ticker-track">
+                        @TickerContent
+                        <div class="ticker-duplicate" aria-hidden="true">@TickerContent</div>
+                    </div>
+                }
             </div>
         </div>
     </main>
@@ -42,102 +57,78 @@
     private List<TransactionsModel> _latestTransactions = new();
 
     private RenderFragment TickerContent => @<div class="ticker-segment">
-    
-            @if(_isTickerLoading == true)
-            {
-                <span class="large ticker-type">...</span>
-            }
-            else
-            {
-                @foreach(var transaction in _latestTransactions)
-                {
-                    var allTradeAdds = transaction.Adds?.Keys.ToHashSet() ?? new HashSet<string>();
-                    var transactionType = transaction.Type ?? "";
-                    if(transaction is not null)
+        @foreach (var transaction in _latestTransactions)
+        {
+            var transactionType = transaction.Type ?? "";
+            <span class="ticker-line">
+                <span class="ticker-type">@transactionType.Replace("_", " ")</span>
+                <span class="ticker-teams">
+                    @foreach (var rosterId in transaction.ConsenterIds ?? Enumerable.Empty<int>())
                     {
-                        <span class="ticker-line">
-                            <span class="large ticker-type">@transactionType.Replace("_", " ").ToUpper()</span>
-                            <span>&#8226;</span>
-                            <span class="small d-flex align-items-baseline gap-1">
-                                    @foreach (var rosterId in transaction.ConsenterIds ?? Enumerable.Empty<int>())
-                                    {
-                                        var teamAdds = transaction.Adds?
-                                            .Where(kvp => kvp.Value == rosterId)
-                                            .Select(kvp => kvp.Key)
-                                            .ToList() ?? new();
-                                            
-                                        var teamDrops = transaction.Drops?
-                                            .Where(kvp => kvp.Value == rosterId)
-                                            .Select(kvp => kvp.Key)
-                                            .ToList() ?? new();
+                        var teamAdds = transaction.Adds?
+                            .Where(kvp => kvp.Value == rosterId)
+                            .Select(kvp => kvp.Key)
+                            .ToList() ?? new();
+                        var teamDrops = transaction.Drops?
+                            .Where(kvp => kvp.Value == rosterId)
+                            .Select(kvp => kvp.Key)
+                            .ToList() ?? new();
+                        var teamPicks = transaction.DraftPicks?
+                            .Where(p => p.OwnerId == rosterId)
+                            .ToList() ?? new();
+                        var teamBudget = transaction.WaiverBudget?
+                            .Where(w => w.Receiver == rosterId)
+                            .ToList() ?? new();
+                        var team = DataLookups.GetTeamName(rosterId);
+                        var acquiredPlayers = teamAdds.Count;
+                        var acquiredBudget = teamBudget.Count > 0 ? teamBudget[0].Amount : 0;
+                        var acquiredPicks = teamPicks.Count;
 
-                                        var teamPicks = transaction.DraftPicks?
-                                            .Where(p => p.OwnerId == rosterId)
-                                            .ToList() ?? new();
-
-                                        var teamBudget = transaction.WaiverBudget?
-                                            .Where(w => w.Receiver == rosterId)
-                                            .ToList() ?? new();
-
-                                        var team = DataLookups.GetTeamName(rosterId);
-                                        var acquiredPlayers = teamAdds.Any() ? teamAdds.Count() : 0;
-                                        var acquiredBudget = teamBudget.Any() ? teamBudget[0].Amount : 0;
-                                        var acquiredPicks = teamPicks.Any() ? teamPicks.Count() : 0;
-
-                                        if (transactionType == "trade")
-                                        {
-                                            var received = new List<string>();
-
-                                            if (acquiredPlayers > 0) received.Add($"{acquiredPlayers} player{(acquiredPlayers > 1 ? "s" : "")}");
-                                            if (acquiredPicks > 0) received.Add($"{acquiredPicks} pick{(acquiredPicks > 1 ? "s" : "")}");
-                                            if (acquiredBudget > 0) received.Add($"${acquiredBudget}");
-                                            <span class="ticker-team">@team</span>
-                                            <span class="ticker-details ticker-added-trade"> (received: @string.Join(", ", received)) </span>
-                                        }
-                                        else
-                                        {
-                                            <span class="ticker-team">@team</span>
-                                            if (teamAdds.Any())
-                                            {
-                                                <text> </text>
-                                                <span class="ticker-added">+</span>
-                                                <text> </text>
-                                                <span class ="ticker-added-details">
-                                                @string.Join(", ",
-                                                    teamAdds
-                                                        .Select(id => PlayersLookups.PlayerById.TryGetValue(id, out var p) ? $"{p.Firstname} {p.Lastname}" : null)
-                                                        .Where(name => !string.IsNullOrWhiteSpace(name)))
-                                                </span>
-                                            }
-
-                                            if (teamDrops.Any())
-                                            {
-                                                <text> </text>
-                                                <span class="ticker-dropped">-</span>
-                                                <text> </text>
-                                                <span class ="ticker-dropped-details">
-                                                @string.Join(", ",
-                                                    teamDrops
-                                                        .Select(id => PlayersLookups.PlayerById.TryGetValue(id, out var p) ? $"{p.Firstname} {p.Lastname}" : null)
-                                                        .Where(name => !string.IsNullOrWhiteSpace(name)))
-                                                </span>
-                                            }
-
-                                            if (acquiredBudget > 0)
-                                            {
-                                                <span> for $@acquiredBudget</span>
-                                            }
-                                        }
-                                    }
-
-                            </span>
-                            <span class="me-5 transaction-date">@(DateTimeOffset.FromUnixTimeMilliseconds(@transaction.Created).ToLocalTime().ToString("MM/dd/yyyy"))</span>
+                        <span class="ticker-team-entry">
+                            @if (transactionType == "trade")
+                            {
+                                var received = new List<string>();
+                                if (acquiredPlayers > 0) received.Add($"{acquiredPlayers} player{(acquiredPlayers > 1 ? "s" : "")}");
+                                if (acquiredPicks > 0) received.Add($"{acquiredPicks} pick{(acquiredPicks > 1 ? "s" : "")}");
+                                if (acquiredBudget > 0) received.Add($"${acquiredBudget}");
+                                <span class="ticker-team">@team</span>
+                                @if (received.Count > 0)
+                                {
+                                    <span class="ticker-added-details">received @string.Join(", ", received)</span>
+                                }
+                            }
+                            else
+                            {
+                                <span class="ticker-team">@team</span>
+                                @if (teamAdds.Count > 0)
+                                {
+                                    <span class="ticker-added">+</span>
+                                    <span class="ticker-added-details">
+                                        @string.Join(", ", teamAdds
+                                            .Select(id => PlayersLookups.PlayerById.TryGetValue(id, out var p) ? $"{p.Firstname} {p.Lastname}" : null)
+                                            .Where(name => !string.IsNullOrWhiteSpace(name)))
+                                    </span>
+                                }
+                                @if (teamDrops.Count > 0)
+                                {
+                                    <span class="ticker-dropped">-</span>
+                                    <span class="ticker-dropped-details">
+                                        @string.Join(", ", teamDrops
+                                            .Select(id => PlayersLookups.PlayerById.TryGetValue(id, out var p) ? $"{p.Firstname} {p.Lastname}" : null)
+                                            .Where(name => !string.IsNullOrWhiteSpace(name)))
+                                    </span>
+                                }
+                                @if (acquiredBudget > 0)
+                                {
+                                    <span>for $@acquiredBudget</span>
+                                }
+                            }
                         </span>
                     }
-                }
-            }
-
-
+                </span>
+                <time class="transaction-date" datetime="@DateTimeOffset.FromUnixTimeMilliseconds(transaction.Created).ToString("O")">@(DateTimeOffset.FromUnixTimeMilliseconds(transaction.Created).ToLocalTime().ToString("MM/dd/yyyy"))</time>
+            </span>
+        }
     </div>;
 
     protected override async Task OnInitializedAsync()

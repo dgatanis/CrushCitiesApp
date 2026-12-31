@@ -85,6 +85,7 @@
 }
 
 .matchup-team-toggle {
+    position: relative;
     display: flex;
     width: 100%;
     min-height: 5.5rem;
@@ -98,6 +99,10 @@
     text-align: left;
     cursor: pointer;
     transition: background-color .18s ease;
+}
+
+.matchup-team-toggle.has-weekly-high {
+    padding-top: 2rem;
 }
 
 .matchup-team-toggle:hover {
@@ -151,6 +156,20 @@
     border-radius: 999px;
     color: #e2c36e;
     font-size: .68rem;
+    line-height: 1.25;
+}
+
+.matchup-weekly-high {
+    position: absolute;
+    top: .45rem;
+    right: .65rem;
+    padding: .1rem .4rem;
+    border: 1px solid rgb(255 148 63 / 45%);
+    border-radius: 999px;
+    background: rgb(255 148 63 / 12%);
+    color: #ffad66;
+    font-size: .68rem;
+    font-weight: 700;
     line-height: 1.25;
 }
 
@@ -299,6 +318,11 @@
     min-width: 10rem;
 }
 
+.matchup-filter-column .dropdown {
+    width: 12rem;
+    max-width: 100%;
+}
+
 .matchup-filter-toolbar .btn-secondary:hover,
 .matchup-filter-toolbar .btn-secondary:focus,
 .matchup-filter-toolbar .btn-secondary:active,
@@ -308,15 +332,15 @@
     opacity: 1;
 }
 
+.matchup-filter-toolbar .btn-secondary.is-selected {
+    border-color: #3e6e75 !important;
+    background: #12282e !important;
+}
+
 .matchup-filter-toolbar .btn-secondary:focus-visible,
 .matchup-filter-reset:focus-visible {
     outline: 2px solid #e2c36e;
     outline-offset: 2px;
-}
-
-.matchup-filter-toolbar .dropdown-menu {
-    max-height: 18rem;
-    overflow-y: auto;
 }
 
 .matchup-filter-reset {
