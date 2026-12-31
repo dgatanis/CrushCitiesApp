@@ -327,7 +327,6 @@ else
     public string? AppBrand { get; set; }
     private string Brand => string.IsNullOrWhiteSpace(AppBrand) ? "FFL" : AppBrand;
     private List<MatchupModel> _matchups = [];
-    private List<MatchupModel> _allMatchups = [];
     private Dictionary<string, int> _playoffStartByLeague = new(StringComparer.Ordinal);
     private Dictionary<string, List<string>> _starterPositionsByLeague = new(StringComparer.Ordinal);
     private Dictionary<string, string> _leagueBySeason = new(StringComparer.Ordinal);
@@ -385,22 +384,18 @@ else
 
 
     /// <summary>
-    /// Loads All Matchups 
+    /// Loads relevant matchups and supporting page data.
     /// </summary>
     /// <returns></returns>
     private async Task LoadMatchupsAsync()
     {
         var matchupsTask = MatchupsFunctionsAPI.GetMatchupsAsync();
-        var allMatchupsTask = MatchupsFunctionsAPI.GetAllMatchupsAsync();
         var seasonRecordsTask = StatsFunctionsAPI.GetSeasonByRecordsAsync();
         var leaguesTask = LeaguesFunctionsAPI.GetLeaguesAsync();
         var bracketsTask = StatsFunctionsAPI.GetPlayoffBracketsAsync();
-        await Task.WhenAll(matchupsTask, allMatchupsTask, seasonRecordsTask, leaguesTask, bracketsTask);
+        await Task.WhenAll(matchupsTask, seasonRecordsTask, leaguesTask, bracketsTask);
 
         _matchups = (await matchupsTask)
-            .Where(matchup => matchup.MatchupId is not null)
-            .ToList();
-        _allMatchups = (await allMatchupsTask)
             .Where(matchup => matchup.MatchupId is not null)
             .ToList();
         var leagues = await leaguesTask;
@@ -723,7 +718,7 @@ else
             return;
         }
 
-        var meetings = _allMatchups
+        var meetings = _matchups
             .Where(matchup => matchup.RosterId == _selectedRosterId1 || matchup.RosterId == _selectedRosterId2)
             .GroupBy(matchup => new { matchup.LeagueId, matchup.Season, matchup.Week, matchup.MatchupId })
             .Select(group => new
