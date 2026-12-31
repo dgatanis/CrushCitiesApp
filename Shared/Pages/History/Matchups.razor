@@ -33,7 +33,7 @@ else if (_matchups.Count == 0)
 }
 else
 {
-    <div style="margin-bottom:2rem; margin-top:1rem;" class="d-flex justify-content-center flex-wrap gap-2 align-items-center">
+    <div class="matchup-filter-toolbar">
         <div class="matchup-filter-column">
             <div class="dropdown">
                 <button class="btn btn-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -64,12 +64,6 @@ else
                     }
                 </ul>
             </div>
-            @if (_selectedRosterId1 != -1 && _selectedRosterId2 != -1)
-            {
-                <div class="matchup-meeting-summary">
-                    <span>@GetRecentMeetingResults(_selectedRosterId1, _selectedRosterId2)</span>
-                </div>
-            }
         </div>
 
         <div class="matchup-filter-column">
@@ -102,20 +96,16 @@ else
                     }
                 </ul>
             </div>
-            @if (_selectedRosterId1 != -1 && _selectedRosterId2 != -1)
-            {
-                <div class="matchup-meeting-summary">
-                    <span>@GetRecentMeetingResults(_selectedRosterId2, _selectedRosterId1)</span>
-                </div>
-            }
         </div>
 
-        <span class="bi-arrow-clockwise-icon" title="Reset all filters" @onclick="ResetFilters"></span>
+        <button class="matchup-filter-reset" type="button" title="Reset all filters" aria-label="Reset all filters" @onclick="ResetFilters">
+            <span class="bi-arrow-clockwise-icon" aria-hidden="true"></span>
+        </button>
     </div>
     @if (_weekPages.Count > 0)
     {
         var currentPage = _weekPages[_currentWeekIndex];
-        var weekLabel = GetWeekLabel(currentPage.Week);
+        var weekLabel = GetWeekLabel(currentPage.Season, currentPage.Week);
 
         <div class="d-flex justify-content-center align-items-center gap-3 mb-3">
             <button class="btn btn-secondary" type="button" @onclick="NextWeek" disabled="@(_currentWeekIndex == 0)">
@@ -140,62 +130,184 @@ else
             var winnerRosterId = StatsCalculation.GetWinnerRosterId(matchupPartition);
             var matchupKey = matchupPartition.Key?.ToString() ?? "na";
             var teams = matchupPartition.OrderBy(m => m.RosterId).ToList();
+            var matchupCategory = GetMatchupCategory(teams);
 
-            <div class="mb-3 p-2 border rounded">
-                <div class="row g-2 mt-1 justify-content-center align-items-center matchup-row">
+            <article class="matchup-card">
+                @if (matchupCategory is not null)
+                {
+                    <div class="matchup-category-row">
+                        <span class="matchup-category @(matchupCategory == "Playoffs" ? "is-playoff" : matchupCategory == "Toilet Bowl" ? "is-consolation" : "")"
+                              title="@(matchupCategory == "Toilet Bowl" ? "Inferred from the winners bracket; may include other placement games." : null)">@matchupCategory</span>
+                    </div>
+                }
+                <div class="matchup-row">
                     @for (var i = 0; i < teams.Count; i++)
                     {
                         var team = teams[i];
                         var roster = _rosters?.FirstOrDefault(r => r.RosterId == team.RosterId);
                         var teamCollapseId = $"collapseTeam{currentPage.Season}_{currentPage.Week}_{matchupKey}";
-                        <div class="col-12 col-md-5 matchup-team-col">
-                            <div class="common-container matchup-team-card p-2 border-3 border rounded">
+                        var teamName = DataLookups.GetTeamName(team.RosterId);
+                        var teamRecord = GetRecordDisplay(currentPage.Season, currentPage.Week, team.RosterId);
+                        <div class="matchup-team-col">
+                            <div class="matchup-team-card">
                                 <button class="matchup-team-toggle" type="button" data-bs-toggle="collapse" data-bs-target="@($"#{teamCollapseId}")" aria-expanded="false" aria-controls="@teamCollapseId">
-                                    <div class="matchup-team-header">
-                                        <div class="matchup-team-header-left">
-                                            @if (roster is not null && !string.IsNullOrWhiteSpace(roster.OwnerId))
+                                    <span class="matchup-team-identity">
+                                        @if (roster is not null && !string.IsNullOrWhiteSpace(roster.OwnerId))
+                                        {
+                                            <img class="owner-avatar" src="@DataLookups.GetOwnerAvatar(roster.OwnerId)" alt="" />
+                                        }
+                                        <span class="matchup-team-details">
+                                            <span class="matchup-team-name" title="@teamName">@teamName</span>
+                                            @if (!string.IsNullOrWhiteSpace(teamRecord))
                                             {
-                                                <img class="owner-avatar" src="@DataLookups.GetOwnerAvatar(roster.OwnerId)">
+                                                <span class="matchup-team-record">@teamRecord</span>
                                             }
-                                            <div class="matchup-team-name">@DataLookups.GetTeamName(team.RosterId)</div>
-                                            <div class="matchup-team-record badge text-warning border border-warning align-items-center text-nowrap">@GetRecordDisplay(currentPage.Season, currentPage.Week, team.RosterId)</div>
-                                        </div>
-                                        <div class="matchup-team-score" style="color: var(--@(winnerRosterId.HasValue && winnerRosterId.Value == team.RosterId ? "added" : "dropped"))">@team.Points</div>
-                                    </div>
+                                            <span class="matchup-team-hint">Starting lineup</span>
+                                        </span>
+                                    </span>
+                                    <span class="matchup-team-result">
+                                        <span class="matchup-team-score" style="color: var(--@(winnerRosterId.HasValue && winnerRosterId.Value == team.RosterId ? "added" : "dropped"))">@team.Points</span>
+                                        <span class="matchup-toggle-icon" aria-hidden="true">+</span>
+                                    </span>
                                 </button>
                                 <div id="@teamCollapseId" class="collapse matchup-team-body">
+                                    <div class="matchup-lineup-heading"><span>Starters</span><span>Points</span></div>
                                     @{
-                                        var slotIndex = 0;
+                                        var lineup = GetStartingLineup(team);
                                     }
-                                    @foreach(var playerId in team.Starters ?? [])
+                                    @if (!lineup.HasRosterSlots)
                                     {
-                                        slotIndex++;
-                                        var player = PlayersLookups.PlayerById.TryGetValue(playerId, out var p) ? p : null;
-                                        var positionLabel = slotIndex == 7 || slotIndex == 8 ? "FLEX" : slotIndex == 9 ? "SF" : player?.Position;
+                                        <div class="matchup-lineup-note">Roster slots unavailable; showing player positions.</div>
+                                    }
+                                    else if (lineup.HasUnassignedStarters)
+                                    {
+                                        <div class="matchup-lineup-note">Some starters could not be matched to a roster slot.</div>
+                                    }
+                                    @foreach(var starter in lineup.Starters)
+                                    {
+                                        var playerId = starter.PlayerId;
+                                        var player = starter.Player;
+                                        var positionLabel = FormatStarterPosition(starter.Position);
+                                        var isDefense = IsDefense(playerId, player, positionLabel);
+                                        var playerName = GetStarterName(playerId, player, isDefense);
+                                        var playerPoints = GetStarterPoints(team, starter.OriginalIndex, playerId);
+                                        var positionColor = player?.Position?.ToUpperInvariant() ?? "unknown";
+                                        var imageUrl = isDefense
+                                            ? PlayersLookups.GetNFLTeamImageUrl(string.IsNullOrWhiteSpace(player?.Team) ? playerId : player.Team)
+                                            : $"https://sleepercdn.com/content/nfl/players/thumb/{playerId}.jpg";
 
                                         <div class="player-row">
-                                            <div class="player-position" style="color:var(--@(player?.Position?.ToUpper()))">@positionLabel</div>
-                                            <div class="player-image" style="background-image: url(https://sleepercdn.com/content/nfl/players/thumb/@(player?.PlayerId).jpg), url(https://sleepercdn.com/images/v2/icons/player_default.webp); border-color:var(--@(player?.Position?.ToUpper()))"></div>
-                                            <div class="player-name">@((player is not null) ? $"{player.Firstname} {player.Lastname}" : "")</div>
-                                            <div class="player-points">@(team.PlayersPoints?.Count() > 0 ? team.PlayersPoints.FirstOrDefault(x => x.Key == playerId).Value : "")</div>
+                                            <div class="player-position" style="color:var(--@positionColor, #a4b1bf)">@positionLabel</div>
+                                            <div class="player-image @(isDefense ? "defense-image" : "")" style="background-image: url('@imageUrl'), url('https://sleepercdn.com/images/v2/icons/player_default.webp'); border-color:var(--@positionColor, #324154)"></div>
+                                            <div class="player-name" title="@playerName">@playerName</div>
+                                            <div class="player-points">@(playerPoints?.ToString() ?? "--")</div>
                                         </div>
                                     }
-                                
+                                </div>
                             </div>
                         </div>
-                    </div>
-                    @if (i == 0 && teams.Count > 1)
-                    {
-                        <div class="col-12 col-md-2 matchup-vs-col">
-                            <div class="matchup-vs-wrap">
-                                <img class="matchup-vs-img" src="/images/matchup_versus.png" alt="Versus">
-                            </div>
-                        </div>
+                        @if (i == 0 && teams.Count > 1)
+                        {
+                            <div class="matchup-vs" aria-hidden="true">VS</div>
+                        }
                     }
-                }
-            </div>
-        </div>
+                </div>
+            </article>
     }
+}
+
+@if (_headToHead is { } headToHead)
+{
+    <section class="head-to-head-panel" aria-label="Head-to-head statistics">
+        <div class="head-to-head-content">
+            <header class="head-to-head-header">
+                <div>
+                    <p class="head-to-head-eyebrow">MATCHUP INSIGHTS</p>
+                    <h2>Head to Head</h2>
+                </div>
+                @if (headToHead.MeetingCount > 0)
+                {
+                    <span class="head-to-head-meta">@headToHead.MeetingCount @(headToHead.MeetingCount == 1 ? "meeting" : "meetings")</span>
+                }
+            </header>
+            @if (headToHead.MeetingCount == 0)
+            {
+                <p class="head-to-head-empty">No recorded meetings between these teams.</p>
+            }
+            else
+            {
+                <div class="head-to-head-scroll">
+                    <table class="head-to-head-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Team</th>
+                                <th scope="col">@DataLookups.GetTeamName(_selectedRosterId1)</th>
+                                <th scope="col">@DataLookups.GetTeamName(_selectedRosterId2)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="head-to-head-record-row">
+                                <th scope="row">All-time record</th>
+                                <td>@FormatRecord(headToHead.First.Record)</td>
+                                <td>@FormatRecord(headToHead.Second.Record)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Last 5 meetings</th>
+                                <td>
+                                    <div class="head-to-head-results">
+                                        @foreach (var result in headToHead.First.RecentResults.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                                        {
+                                            var resultLabel = result == "W" ? "Win" : result == "L" ? "Loss" : result == "T" ? "Tie" : "No results";
+                                            <span class="head-to-head-result @(result == "W" ? "is-win" : result == "L" ? "is-loss" : "")" title="@resultLabel" aria-label="@resultLabel">@result</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="head-to-head-results">
+                                        @foreach (var result in headToHead.Second.RecentResults.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                                        {
+                                            var resultLabel = result == "W" ? "Win" : result == "L" ? "Loss" : result == "T" ? "Tie" : "No results";
+                                            <span class="head-to-head-result @(result == "W" ? "is-win" : result == "L" ? "is-loss" : "")" title="@resultLabel" aria-label="@resultLabel">@result</span>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Avg points for</th>
+                                <td>@headToHead.First.AveragePoints.ToString("0.00")</td>
+                                <td>@headToHead.Second.AveragePoints.ToString("0.00")</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Biggest blowout win</th>
+                                <td>@FormatBiggestWin(headToHead.First.BiggestWin)</td>
+                                <td>@FormatBiggestWin(headToHead.Second.BiggestWin)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Playoff record</th>
+                                <td>@FormatRecord(headToHead.First.PlayoffRecord)</td>
+                                <td>@FormatRecord(headToHead.Second.PlayoffRecord)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Highest scoring starter</th>
+                                <td>@FormatPlayerPerformance(headToHead.First.HighestScorer)</td>
+                                <td>@FormatPlayerPerformance(headToHead.Second.HighestScorer)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Lowest scoring starter</th>
+                                <td>@FormatPlayerPerformance(headToHead.First.LowestScorer)</td>
+                                <td>@FormatPlayerPerformance(headToHead.Second.LowestScorer)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="head-to-head-note">Playoff records include consolation games.</p>
+                @if (headToHead.UnknownPlayoffCount > 0)
+                {
+                    <p class="head-to-head-note">Playoff records are incomplete: playoff settings or week are missing for @headToHead.UnknownPlayoffCount meeting(s).</p>
+                }
+            }
+        </div>
+    </section>
 }
 
 }
@@ -215,6 +327,12 @@ else
     public string? AppBrand { get; set; }
     private string Brand => string.IsNullOrWhiteSpace(AppBrand) ? "FFL" : AppBrand;
     private List<MatchupModel> _matchups = [];
+    private List<MatchupModel> _allMatchups = [];
+    private Dictionary<string, int> _playoffStartByLeague = new(StringComparer.Ordinal);
+    private Dictionary<string, List<string>> _starterPositionsByLeague = new(StringComparer.Ordinal);
+    private Dictionary<string, string> _leagueBySeason = new(StringComparer.Ordinal);
+    private List<StatsPlayoffBracketResultModel> _winnersBrackets = [];
+    private HeadToHeadSummary? _headToHead;
     private bool _isLoading = true;
     private string? _loadError;
     private List<RostersModel>? _rosters = null;
@@ -273,15 +391,284 @@ else
     private async Task LoadMatchupsAsync()
     {
         var matchupsTask = MatchupsFunctionsAPI.GetMatchupsAsync();
+        var allMatchupsTask = MatchupsFunctionsAPI.GetAllMatchupsAsync();
         var seasonRecordsTask = StatsFunctionsAPI.GetSeasonByRecordsAsync();
-        await Task.WhenAll(matchupsTask, seasonRecordsTask);
+        var leaguesTask = LeaguesFunctionsAPI.GetLeaguesAsync();
+        var bracketsTask = StatsFunctionsAPI.GetPlayoffBracketsAsync();
+        await Task.WhenAll(matchupsTask, allMatchupsTask, seasonRecordsTask, leaguesTask, bracketsTask);
 
         _matchups = (await matchupsTask)
             .Where(matchup => matchup.MatchupId is not null)
             .ToList();
+        _allMatchups = (await allMatchupsTask)
+            .Where(matchup => matchup.MatchupId is not null)
+            .ToList();
+        var leagues = await leaguesTask;
+        _starterPositionsByLeague = leagues
+            .Where(league => !string.IsNullOrWhiteSpace(league.LeagueId) && league.RosterPositions is not null)
+            .GroupBy(league => league.LeagueId!)
+            .ToDictionary(
+                group => group.Key,
+                group => group.First().RosterPositions!
+                    .Where(position => position != "BN" && position != "IR" && position != "TAXI")
+                    .ToList(),
+                StringComparer.Ordinal);
+        _playoffStartByLeague = leagues
+            .Where(league => !string.IsNullOrWhiteSpace(league.LeagueId)
+                && league.Settings is not null && league.Settings.PlayoffWeekStart > 0)
+            .GroupBy(league => league.LeagueId!)
+            .ToDictionary(group => group.Key, group => group.First().Settings!.PlayoffWeekStart, StringComparer.Ordinal);
+        _leagueBySeason = leagues
+            .Where(league => !string.IsNullOrWhiteSpace(league.Season) && !string.IsNullOrWhiteSpace(league.LeagueId))
+            .GroupBy(league => league.Season!)
+            .Where(group => group.Select(league => league.LeagueId).Distinct(StringComparer.Ordinal).Count() == 1)
+            .ToDictionary(group => group.Key, group => group.First().LeagueId!, StringComparer.Ordinal);
+        _winnersBrackets = await bracketsTask;
         _recordsBySeason = StatsCalculation.BuildRecordsBySeason(await seasonRecordsTask);
         BuildWeekPages();
     }
+
+    private string? GetMatchupCategory(List<MatchupModel> teams)
+    {
+        var matchup = teams.FirstOrDefault();
+        if (matchup?.LeagueId is null || matchup.Season is null
+            || !_playoffStartByLeague.TryGetValue(matchup.LeagueId, out var playoffStart)
+            || !int.TryParse(matchup.Week, out var week) || week < playoffStart)
+        {
+            return null;
+        }
+
+        if (teams.Count != 2 || !_leagueBySeason.TryGetValue(matchup.Season, out var leagueId)
+            || leagueId != matchup.LeagueId)
+        {
+            return "Postseason";
+        }
+
+        var roundBrackets = _winnersBrackets
+            .Where(bracket => bracket.Season == matchup.Season && bracket.Round == week - playoffStart + 1)
+            .ToList();
+        if (roundBrackets.Count == 0)
+        {
+            return "Postseason";
+        }
+
+        var rosterIds = teams.Select(team => team.RosterId).ToHashSet();
+        var bracketMatch = roundBrackets.FirstOrDefault(bracket =>
+        {
+            var (first, second) = GetBracketTeams(bracket);
+            return first.HasValue && second.HasValue && first != second
+                && rosterIds.Contains(first.Value) && rosterIds.Contains(second.Value);
+        });
+
+        if (bracketMatch is not null)
+        {
+            return bracketMatch.PlacementGame > 1 ? "Placement Game" : "Playoffs";
+        }
+
+        return roundBrackets.Any(bracket =>
+        {
+            var (first, second) = GetBracketTeams(bracket);
+            return (!first.HasValue || !second.HasValue || first == second)
+                && ((!first.HasValue && !second.HasValue)
+                    || (first.HasValue && rosterIds.Contains(first.Value))
+                    || (second.HasValue && rosterIds.Contains(second.Value)));
+        })
+            ? "Postseason"
+            : "Toilet Bowl";
+    }
+
+    private static (int? First, int? Second) GetBracketTeams(StatsPlayoffBracketResultModel bracket)
+    {
+        return bracket.Team1.HasValue && bracket.Team2.HasValue
+            ? (bracket.Team1, bracket.Team2)
+            : bracket.WinnerId.HasValue && bracket.LoserId.HasValue
+                ? (bracket.WinnerId, bracket.LoserId)
+                : (bracket.Team1 ?? bracket.WinnerId, bracket.Team2 ?? bracket.LoserId);
+    }
+
+    private StartingLineup GetStartingLineup(MatchupModel matchup)
+    {
+        var starters = (matchup.Starters ?? [])
+            .Select((playerId, index) =>
+            {
+                PlayerLiteModel? player = null;
+                if (!string.IsNullOrWhiteSpace(playerId) && playerId != "0")
+                {
+                    PlayersLookups.PlayerById.TryGetValue(playerId, out player);
+                }
+                var position = string.IsNullOrWhiteSpace(playerId) || playerId == "0"
+                    ? null
+                    : IsDefense(playerId, player, null) ? "DEF" : player?.Position;
+                return new LineupStarter(playerId, index, player, position);
+            })
+            .ToList();
+
+        if (matchup.LeagueId is null
+            || !_starterPositionsByLeague.TryGetValue(matchup.LeagueId, out var positions)
+            || positions.Count == 0)
+        {
+            return new StartingLineup(
+                starters.OrderBy(starter => GetPositionOrder(starter.Position)).ToList(),
+                HasRosterSlots: false,
+                HasUnassignedStarters: false);
+        }
+
+        var slots = positions
+            .Select((position, index) => new LineupSlot(position, index))
+            .OrderBy(slot => GetPositionOrder(slot.Position))
+            .ThenBy(slot => slot.OriginalIndex)
+            .ToList();
+        var assigned = new LineupStarter?[slots.Count];
+        var starterSlots = Enumerable.Repeat(-1, starters.Count).ToArray();
+
+        bool AssignSlot(int slotIndex, bool[] visited)
+        {
+            for (var pass = 0; pass < 2; pass++)
+            {
+                for (var starterIndex = 0; starterIndex < starters.Count; starterIndex++)
+                {
+                    if (visited[starterIndex] || (starterSlots[starterIndex] < 0) != (pass == 0)
+                        || !CanFillSlot(slots[slotIndex].Position, starters[starterIndex].Position))
+                    {
+                        continue;
+                    }
+
+                    visited[starterIndex] = true;
+                    var previousSlot = starterSlots[starterIndex];
+                    if (previousSlot < 0 || AssignSlot(previousSlot, visited))
+                    {
+                        starterSlots[starterIndex] = slotIndex;
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        foreach (var slotIndex in Enumerable.Range(0, slots.Count)
+                     .OrderBy(index => GetSlotAssignmentPriority(slots[index].Position)))
+        {
+            AssignSlot(slotIndex, new bool[starters.Count]);
+        }
+
+        var remaining = new List<LineupStarter>();
+        for (var index = 0; index < starters.Count; index++)
+        {
+            var slotIndex = starterSlots[index];
+            if (slotIndex >= 0)
+            {
+                assigned[slotIndex] = starters[index] with { Position = slots[slotIndex].Position };
+            }
+            else
+            {
+                remaining.Add(starters[index]);
+            }
+        }
+
+        foreach (var empty in remaining.Where(starter => string.IsNullOrWhiteSpace(starter.PlayerId) || starter.PlayerId == "0").ToList())
+        {
+            var slotIndex = slots.FindIndex(slot => slot.OriginalIndex == empty.OriginalIndex);
+            if (slotIndex < 0 || assigned[slotIndex] is not null)
+            {
+                slotIndex = Array.FindIndex(assigned, starter => starter is null);
+            }
+            if (slotIndex < 0) continue;
+
+            assigned[slotIndex] = empty with { Position = slots[slotIndex].Position };
+            remaining.Remove(empty);
+        }
+
+        return new StartingLineup(
+            assigned.OfType<LineupStarter>()
+                .Concat(remaining.OrderBy(starter => GetPositionOrder(starter.Position)))
+                .ToList(),
+            HasRosterSlots: true,
+            HasUnassignedStarters: remaining.Count > 0);
+    }
+
+    private static int GetPositionOrder(string? position) => position switch
+    {
+        "QB" => 0,
+        "RB" => 1,
+        "WR" => 2,
+        "TE" => 3,
+        "FLEX" or "REC_FLEX" or "WRRB_FLEX" => 4,
+        "SUPER_FLEX" or "SUPERFLEX" => 5,
+        "K" => 6,
+        "DEF" or "D/ST" => 7,
+        _ => 8
+    };
+
+    private static int GetSlotAssignmentPriority(string position) => position switch
+    {
+        "REC_FLEX" or "WRRB_FLEX" => 1,
+        "FLEX" => 2,
+        "SUPER_FLEX" or "SUPERFLEX" => 3,
+        _ => 0
+    };
+
+    private static bool CanFillSlot(string slot, string? position) => position is not null && (slot switch
+    {
+        "FLEX" => position is "RB" or "WR" or "TE",
+        "REC_FLEX" => position is "WR" or "TE",
+        "WRRB_FLEX" => position is "RB" or "WR",
+        "SUPER_FLEX" or "SUPERFLEX" => position is "QB" or "RB" or "WR" or "TE",
+        "D/ST" => position == "DEF",
+        _ => slot == position
+    });
+
+    private static string FormatStarterPosition(string? position) => position switch
+    {
+        "DEF" or "D/ST" => "DEFENSE",
+        "K" => "KICKER",
+        "SUPER_FLEX" or "SUPERFLEX" => "SUPERFLEX",
+        "REC_FLEX" or "WRRB_FLEX" => "FLEX",
+        null or "" => "?",
+        _ => position
+    };
+
+    private sealed record LineupSlot(string Position, int OriginalIndex);
+    private sealed record LineupStarter(string PlayerId, int OriginalIndex, PlayerLiteModel? Player, string? Position);
+    private sealed record StartingLineup(
+        List<LineupStarter> Starters,
+        bool HasRosterSlots,
+        bool HasUnassignedStarters);
+
+    private static bool IsDefense(string playerId, PlayerLiteModel? player, string? position) =>
+        playerId != "0"
+        && (position is "DEF" or "D/ST" or "DEFENSE" || player?.Position == "DEF" || NflDefenseIds.Contains(playerId));
+
+    private static string GetStarterName(string playerId, PlayerLiteModel? player, bool isDefense)
+    {
+        if (string.IsNullOrWhiteSpace(playerId) || playerId == "0") return "Empty slot";
+
+        var name = $"{player?.Firstname} {player?.Lastname}".Trim();
+        return !string.IsNullOrWhiteSpace(name)
+            ? name
+            : isDefense ? $"{playerId} D/ST" : $"Player {playerId}";
+    }
+
+    private static double? GetStarterPoints(MatchupModel matchup, int index, string playerId)
+    {
+        if (string.IsNullOrWhiteSpace(playerId) || playerId == "0") return null;
+        if (matchup.PlayersPoints is not null && matchup.PlayersPoints.TryGetValue(playerId, out var points))
+        {
+            return points;
+        }
+
+        return matchup.StartersPoints is not null && index < matchup.StartersPoints.Count
+            ? matchup.StartersPoints[index]
+            : null;
+    }
+
+    private static readonly HashSet<string> NflDefenseIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ARI", "ATL", "BAL", "BUF", "CAR", "CHI", "CIN", "CLE", "DAL", "DEN", "DET", "GB",
+        "HOU", "IND", "JAC", "JAX", "KC", "LA", "LAC", "LAR", "LV", "MIA", "MIN", "NE",
+        "NO", "NYG", "NYJ", "OAK", "PHI", "PIT", "SD", "SEA", "SF", "STL", "TB", "TEN",
+        "WAS", "WSH"
+    };
 
 
     /// <summary>
@@ -296,6 +683,7 @@ else
 
     private void BuildWeekPages()
     {
+        BuildHeadToHead();
         _weekPages = _matchups
             .Where(m => !string.IsNullOrWhiteSpace(m.Season) && !string.IsNullOrWhiteSpace(m.Week))
             .GroupBy(m => new { m.Season, m.Week })
@@ -326,6 +714,152 @@ else
             _currentWeekIndex = 0;
         }
     }
+
+    private void BuildHeadToHead()
+    {
+        if (_selectedRosterId1 <= 0 || _selectedRosterId2 <= 0 || _selectedRosterId1 == _selectedRosterId2)
+        {
+            _headToHead = null;
+            return;
+        }
+
+        var meetings = _allMatchups
+            .Where(matchup => matchup.RosterId == _selectedRosterId1 || matchup.RosterId == _selectedRosterId2)
+            .GroupBy(matchup => new { matchup.LeagueId, matchup.Season, matchup.Week, matchup.MatchupId })
+            .Select(group => new
+            {
+                First = group.FirstOrDefault(matchup => matchup.RosterId == _selectedRosterId1),
+                Second = group.FirstOrDefault(matchup => matchup.RosterId == _selectedRosterId2)
+            })
+            .Where(pair => pair.First is not null && pair.Second is not null)
+            .Select(pair => new HeadToHeadMeeting(pair.First!, pair.Second!))
+            .ToList();
+
+        var playoffMeetings = new List<HeadToHeadMeeting>();
+        var unknownPlayoffCount = 0;
+        foreach (var meeting in meetings)
+        {
+            if (meeting.First.LeagueId is null
+                || !_playoffStartByLeague.TryGetValue(meeting.First.LeagueId, out var playoffStart)
+                || !int.TryParse(meeting.First.Week, out var week))
+            {
+                unknownPlayoffCount++;
+            }
+            else if (week >= playoffStart)
+            {
+                playoffMeetings.Add(meeting);
+            }
+        }
+
+        _headToHead = new HeadToHeadSummary(
+            meetings.Count,
+            unknownPlayoffCount,
+            BuildTeamHeadToHead(meetings, playoffMeetings, firstTeam: true),
+            BuildTeamHeadToHead(meetings, playoffMeetings, firstTeam: false));
+    }
+
+    private static HeadToHeadTeamSummary BuildTeamHeadToHead(
+        List<HeadToHeadMeeting> meetings,
+        List<HeadToHeadMeeting> playoffMeetings,
+        bool firstTeam)
+    {
+        var teamGames = meetings.Select(meeting => firstTeam
+            ? new HeadToHeadGame(meeting.First, meeting.Second)
+            : new HeadToHeadGame(meeting.Second, meeting.First)).ToList();
+        var playoffGames = playoffMeetings.Select(meeting => firstTeam
+            ? new HeadToHeadGame(meeting.First, meeting.Second)
+            : new HeadToHeadGame(meeting.Second, meeting.First)).ToList();
+        var performances = new List<StarterPerformance>();
+        foreach (var game in teamGames)
+        {
+            var starters = game.Team.Starters;
+            if (starters is null) continue;
+
+            for (var index = 0; index < starters.Count; index++)
+            {
+                var playerId = starters[index];
+                if (string.IsNullOrWhiteSpace(playerId) || playerId == "0") continue;
+
+                var points = GetStarterPoints(game.Team, index, playerId);
+                if (points.HasValue)
+                {
+                    performances.Add(new StarterPerformance(playerId, points.Value, game.Team.Season, game.Team.Week));
+                }
+            }
+        }
+
+        return new HeadToHeadTeamSummary(
+            GetRecord(teamGames),
+            teamGames.Count > 0 ? teamGames.Average(game => game.Team.Points) : 0,
+            teamGames.Where(game => game.Team.Points > game.Opponent.Points)
+                .OrderByDescending(game => game.Team.Points - game.Opponent.Points).FirstOrDefault(),
+            GetRecord(playoffGames),
+            performances.OrderByDescending(performance => performance.Points).FirstOrDefault(),
+            performances.OrderBy(performance => performance.Points).FirstOrDefault(),
+            GetRecentMeetingResults(teamGames));
+    }
+
+    private static string GetRecentMeetingResults(IEnumerable<HeadToHeadGame> games)
+    {
+        var results = games
+            .Where(game => !string.IsNullOrWhiteSpace(game.Team.Season) && !string.IsNullOrWhiteSpace(game.Team.Week))
+            .OrderByDescending(game => GetWeekSortOrder(game.Team.Season!, game.Team.Week!))
+            .Take(5)
+            .Select(game => game.Team.Points > game.Opponent.Points ? "W"
+                : game.Team.Points < game.Opponent.Points ? "L" : "T")
+            .ToList();
+
+        return results.Count > 0 ? string.Join(" ", results) : "N/A";
+    }
+
+    private static HeadToHeadRecord GetRecord(IEnumerable<HeadToHeadGame> games)
+    {
+        var wins = 0;
+        var losses = 0;
+        var ties = 0;
+        foreach (var game in games)
+        {
+            if (game.Team.Points > game.Opponent.Points) wins++;
+            else if (game.Team.Points < game.Opponent.Points) losses++;
+            else ties++;
+        }
+
+        return new HeadToHeadRecord(wins, losses, ties);
+    }
+
+    private static string FormatRecord(HeadToHeadRecord record) => $"{record.Wins}-{record.Losses}-{record.Ties}";
+
+    private static string FormatBiggestWin(HeadToHeadGame? game) => game is null
+        ? "N/A"
+        : $"+{game.Team.Points - game.Opponent.Points:0.00} ({game.Team.Points:0.00}-{game.Opponent.Points:0.00}, {game.Team.Season} W{game.Team.Week})";
+
+    private string FormatPlayerPerformance(StarterPerformance? performance)
+    {
+        if (performance is null) return "N/A";
+
+        var name = PlayersLookups.PlayerById.TryGetValue(performance.PlayerId, out var player)
+            ? $"{player.Firstname} {player.Lastname}".Trim()
+            : $"{performance.PlayerId}";
+        if (string.IsNullOrWhiteSpace(name)) name = $"Player {performance.PlayerId}";
+        return $"{name}: {performance.Points:0.00} ({performance.Season} W{performance.Week})";
+    }
+
+    private sealed record HeadToHeadMeeting(MatchupModel First, MatchupModel Second);
+    private sealed record HeadToHeadGame(MatchupModel Team, MatchupModel Opponent);
+    private sealed record StarterPerformance(string PlayerId, double Points, string? Season, string? Week);
+    private sealed record HeadToHeadTeamSummary(
+        HeadToHeadRecord Record,
+        double AveragePoints,
+        HeadToHeadGame? BiggestWin,
+        HeadToHeadRecord PlayoffRecord,
+        StarterPerformance? HighestScorer,
+        StarterPerformance? LowestScorer,
+        string RecentResults);
+    private sealed record HeadToHeadSummary(
+        int MeetingCount,
+        int UnknownPlayoffCount,
+        HeadToHeadTeamSummary First,
+        HeadToHeadTeamSummary Second);
 
     private int GetDefaultWeekIndex()
     {
@@ -402,12 +936,13 @@ else
         }
     }
 
-    private string GetWeekLabel(string week)
+    private string GetWeekLabel(string season, string week)
     {
+        var playoffStart = season == "2020" ? 14 : 15;
         return int.TryParse(week, out var weekNumber)
-            ? weekNumber == 15 ? "Playoffs Round 1"
-                : weekNumber == 16 ? "Semifinals"
-                : weekNumber == 17 ? "Finals"
+            ? weekNumber == playoffStart ? "Playoffs Round 1"
+                : weekNumber == playoffStart + 1 ? "Semifinals"
+                : weekNumber == playoffStart + 2 ? "Finals"
                 : $"Week {week}"
             : $"Week {week}";
     }
@@ -427,42 +962,6 @@ else
     {
         if (rosterId == -1) return "Filter by team";
         return DataLookups.GetTeamName(rosterId);
-    }
-
-    private string GetRecentMeetingResults(int rosterId, int opponentRosterId)
-    {
-        if (rosterId <= 0 || opponentRosterId <= 0 || rosterId == opponentRosterId)
-        {
-            return string.Empty;
-        }
-
-        var meetings = _matchups
-            .Where(m => m.RosterId == rosterId || m.RosterId == opponentRosterId)
-            .GroupBy(m => new { m.MatchupId, m.Season, m.Week })
-            .Where(g =>
-            {
-                var ids = g.Select(x => x.RosterId).ToHashSet();
-                return ids.Contains(rosterId) && ids.Contains(opponentRosterId);
-            })
-            .Select(g => new
-            {
-                WinnerRosterId = StatsCalculation.GetWinnerRosterId(g),
-                Season = g.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.Season))?.Season ?? string.Empty,
-                Week = g.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.Week))?.Week ?? string.Empty
-            })
-            .Where(x => !string.IsNullOrWhiteSpace(x.Season) && !string.IsNullOrWhiteSpace(x.Week))
-            .Select(x => new
-            {
-                SortOrder = GetWeekSortOrder(x.Season, x.Week),
-                Result = x.WinnerRosterId == rosterId ? "W" : "L"
-            })
-            .OrderByDescending(x => x.SortOrder.Item1)
-            .ThenByDescending(x => x.SortOrder.Item2)
-            .Select(x => x.Result)
-            .Take(5)
-            .ToList();
-
-        return string.Join(string.Empty, meetings);
     }
 
     private static (int Season, int Week) GetWeekSortOrder(string season, string week)

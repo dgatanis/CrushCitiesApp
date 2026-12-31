@@ -1,3 +1,4 @@
+using System.Data;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -22,6 +23,13 @@ public sealed class MatchupsDataFunctions(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "matchups")] HttpRequest request,
         CancellationToken cancellationToken)
     {
+        var includeAll = false;
+        if (request.Query.TryGetValue("includeAll", out var includeAllValue)
+            && !bool.TryParse(includeAllValue.ToString(), out includeAll))
+        {
+            return new BadRequestObjectResult("includeAll must be true or false.");
+        }
+
         var connectionString = _configuration.GetConnectionString("DB");
         if (string.IsNullOrWhiteSpace(connectionString))
         {
@@ -35,6 +43,10 @@ public sealed class MatchupsDataFunctions(
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
             await using var command = StoredProcedureCommand.Create(connection, "dbo.GetStatsRelevantMatchups");
+            if (includeAll)
+            {
+                command.Parameters.Add("@IncludeAll", SqlDbType.Bit).Value = true;
+            }
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             var matchups = new List<MatchupModel>();
 

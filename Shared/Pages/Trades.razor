@@ -87,6 +87,12 @@ else
             </ul>
         </div>
 
+        <div class="trade-player-filter">
+            <label for="TradePlayerSearch" class="visually-hidden">Filter trades by added player</label>
+            <input id="TradePlayerSearch" class="form-control" type="search" placeholder="Filter by player"
+                   @bind="_playerSearch" @bind:event="oninput" @bind:after="UpdatePlayerFilter" />
+        </div>
+
         <div class="trade-date-filter">
             <label for="FromDate" class="form-label mb-0">From</label>
             <input id="FromDate" class="form-control" type="date" @bind="_fromDate" @bind:format="yyyy-MM-dd" @bind:after="() => _pageIndex = 0" />
@@ -121,6 +127,10 @@ else
             </li>
         </ul>
         </nav>
+        @if (TradeCount == 0)
+        {
+            <div class="trade-empty-state">No trades match the selected filters.</div>
+        }
         <div class="trades-list">
         @foreach (var trade in PagedTrades.Where(ShouldShowTrade))
         {
@@ -261,14 +271,17 @@ else
     private int _selectedRosterId2 = -1;
     private DateTime? _fromDate = null;
     private DateTime? _toDate = null;
+    private string _playerSearch = string.Empty;
+    private readonly HashSet<string> _tradedPlayerIds = new(StringComparer.Ordinal);
+    private HashSet<string> _matchingPlayerIds = new(StringComparer.Ordinal);
     private int TradeCount => (_trades ?? []).Count(ShouldShowTrade);
     private readonly Dictionary<string, DraftSeasonInfo> _draftInfoBySeason = new(StringComparer.Ordinal);
 
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         _isLoading = true;
-        _ = LoadPageAsync();
+        await LoadPageAsync();
     }
 
     /// <summary>
@@ -281,6 +294,7 @@ else
         {
             await Task.Yield(); 
             await LoadTransactions();
+            await PlayersLookups.EnsureLoadedAsync();
             await LoadRosters();
             await LoadDraftHistory();
         }
@@ -301,6 +315,11 @@ else
         await TransactionsLookups.EnsureLoadedAsync();
         
         _trades = TransactionsLookups.GetFilteredTransactionsData(["trade"]);
+        _tradedPlayerIds.Clear();
+        foreach (var trade in _trades)
+        {
+            if (trade.Adds is not null) _tradedPlayerIds.UnionWith(trade.Adds.Keys);
+        }
     }
 
 
@@ -375,6 +394,10 @@ else
             rosterMatch = rosterIds.Contains(_selectedRosterId1) && rosterIds.Contains(_selectedRosterId2);
 
         if (!rosterMatch) return false;
+
+        if (!string.IsNullOrWhiteSpace(_playerSearch)
+            && !(trade.Adds?.Keys.Any(_matchingPlayerIds.Contains) ?? false))
+            return false;
 
         // Date filtering
         if (!_fromDate.HasValue && !_toDate.HasValue)
@@ -528,6 +551,18 @@ else
         public Dictionary<int, int> RosterIdToSlot { get; init; } = new();
     }
 
+    private void UpdatePlayerFilter()
+    {
+        var search = _playerSearch.Trim();
+        _matchingPlayerIds = search.Length == 0
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : _tradedPlayerIds
+                .Where(id => PlayersLookups.PlayerById.TryGetValue(id, out var player)
+                    && $"{player.Firstname} {player.Lastname}".Contains(search, StringComparison.OrdinalIgnoreCase))
+                .ToHashSet(StringComparer.Ordinal);
+        _pageIndex = 0;
+    }
+
 
     /// <summary>
     /// Resets the filters
@@ -538,6 +573,8 @@ else
         _selectedRosterId2 = -1;
         _fromDate = null;
         _toDate = null;
+        _playerSearch = string.Empty;
+        _matchingPlayerIds.Clear();
         _pageIndex = 0;
     }
 

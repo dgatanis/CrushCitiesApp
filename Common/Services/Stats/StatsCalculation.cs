@@ -30,6 +30,7 @@ public static class StatsCalculation
             dashboard.MostHighScoringWeeks.ToDictionary(row => row.RosterId, row => row.ScoringWeeks),
             headToHead.MostLossesAgainst,
             headToHead.MostWinsAgainst,
+            headToHead.Records,
             GetEndOfSeasonFinishes(seasonRecords, leagueRows));
     }
 
@@ -237,11 +238,13 @@ public static class StatsCalculation
         return counts;
     }
 
-    private static (Dictionary<int, int> MostLossesAgainst, Dictionary<int, int> MostWinsAgainst)
+    private static (Dictionary<int, int> MostLossesAgainst, Dictionary<int, int> MostWinsAgainst,
+        Dictionary<(int RosterId, int OpponentRosterId), HeadToHeadRecord> Records)
         CalculateHeadToHead(IEnumerable<MatchupModel> matchups)
     {
         var lossesByRoster = new Dictionary<int, Dictionary<int, int>>();
         var winsByRoster = new Dictionary<int, Dictionary<int, int>>();
+        var records = new Dictionary<(int RosterId, int OpponentRosterId), HeadToHeadRecord>();
 
         foreach (var group in matchups
                      .Where(matchup => matchup.MatchupId.HasValue)
@@ -262,6 +265,12 @@ public static class StatsCalculation
             var winnerId = GetWinnerRosterId(teams);
             if (!winnerId.HasValue)
             {
+                if (teams.Count == 2 && teams[0].RosterId != teams[1].RosterId)
+                {
+                    AddHeadToHeadResult(records, teams[0].RosterId, teams[1].RosterId, ties: 1);
+                    AddHeadToHeadResult(records, teams[1].RosterId, teams[0].RosterId, ties: 1);
+                }
+
                 continue;
             }
 
@@ -269,10 +278,25 @@ public static class StatsCalculation
             {
                 IncrementNestedCount(lossesByRoster, loser.RosterId, winnerId.Value);
                 IncrementNestedCount(winsByRoster, winnerId.Value, loser.RosterId);
+                AddHeadToHeadResult(records, winnerId.Value, loser.RosterId, wins: 1);
+                AddHeadToHeadResult(records, loser.RosterId, winnerId.Value, losses: 1);
             }
         }
 
-        return (GetMostFrequentOpponent(lossesByRoster), GetMostFrequentOpponent(winsByRoster));
+        return (GetMostFrequentOpponent(lossesByRoster), GetMostFrequentOpponent(winsByRoster), records);
+    }
+
+    private static void AddHeadToHeadResult(
+        Dictionary<(int RosterId, int OpponentRosterId), HeadToHeadRecord> records,
+        int rosterId,
+        int opponentId,
+        int wins = 0,
+        int losses = 0,
+        int ties = 0)
+    {
+        var key = (rosterId, opponentId);
+        var current = records.GetValueOrDefault(key);
+        records[key] = new HeadToHeadRecord(current.Wins + wins, current.Losses + losses, current.Ties + ties);
     }
 
     private static void IncrementNestedCount(
@@ -355,4 +379,7 @@ public sealed record TeamStatsResult(
     IReadOnlyDictionary<int, int> HighScoringWeeksByRosterId,
     IReadOnlyDictionary<int, int> MostLossesAgainstRosterId,
     IReadOnlyDictionary<int, int> MostWinsAgainstRosterId,
+    IReadOnlyDictionary<(int RosterId, int OpponentRosterId), HeadToHeadRecord> HeadToHeadRecords,
     IReadOnlyList<(string Season, Dictionary<int, int>)> EndOfSeasonFinishes);
+
+public readonly record struct HeadToHeadRecord(int Wins, int Losses, int Ties);
