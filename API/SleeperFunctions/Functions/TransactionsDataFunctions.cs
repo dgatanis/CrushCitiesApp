@@ -12,8 +12,10 @@ namespace SleeperFunctions.Functions;
 
 public sealed class TransactionsDataFunctions(
     IConfiguration configuration,
-    ILogger<TransactionsDataFunctions> logger)
+    ILogger<TransactionsDataFunctions> logger,
+    ICacheService cache)
 {
+    private readonly ICacheService _cache = cache;
     private readonly IConfiguration _configuration = configuration;
     private readonly ILogger<TransactionsDataFunctions> _logger = logger;
 
@@ -31,6 +33,24 @@ public sealed class TransactionsDataFunctions(
 
         try
         {
+            var transactions = await _cache.GetOrSetAsync(
+                "transactions",
+                token => LoadTransactionsAsync(connectionString, token),
+                cancellationToken);
+
+            return new OkObjectResult(transactions);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to retrieve transactions from the database.");
+            throw;
+        }
+    }
+
+    private static async Task<List<TransactionsModel>> LoadTransactionsAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
             await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
@@ -60,13 +80,7 @@ public sealed class TransactionsDataFunctions(
                 });
             }
 
-            return new OkObjectResult(transactions);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "Failed to retrieve transactions from the database.");
-            throw;
-        }
+            return transactions;
     }
 
     private static string? GetNullableString(SqlDataReader reader, int ordinal) =>

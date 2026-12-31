@@ -45,10 +45,8 @@
 .stats-panel {
     min-width: 0;
     padding: 1.1rem;
-    border: 1px solid #263241;
     border-radius: 1rem;
     background: transparent;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
 }
 
 .stats-panel-heading {

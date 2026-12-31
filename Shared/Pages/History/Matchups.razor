@@ -101,26 +101,30 @@ else
         <button class="matchup-filter-reset" type="button" title="Reset all filters" aria-label="Reset all filters" @onclick="ResetFilters">
             <span class="bi-arrow-clockwise-icon" aria-hidden="true"></span>
         </button>
+        @if (_weekPages.Count > 0)
+        {
+            var selectedWeek = _weekPages[_currentWeekIndex];
+            <div class="matchup-week-nav" role="group" aria-label="Season and week navigation">
+                <button class="matchup-week-button" type="button" @onclick="NextWeek"
+                        disabled="@(_currentWeekIndex == 0)" aria-label="Newer week">
+                    <span aria-hidden="true">&lt;</span>
+                </button>
+
+                <div class="matchup-week-indicator" @key="GetWeekKey(selectedWeek)" aria-live="polite">
+                    <div class="matchup-week-season">Season @selectedWeek.Season</div>
+                    <div>@GetWeekLabel(selectedWeek.Season, selectedWeek.Week)</div>
+                </div>
+
+                <button class="matchup-week-button" type="button" @onclick="PreviousWeek"
+                        disabled="@(_currentWeekIndex == _weekPages.Count - 1)" aria-label="Older week">
+                    <span aria-hidden="true">&gt;</span>
+                </button>
+            </div>
+        }
     </div>
     @if (_weekPages.Count > 0)
     {
         var currentPage = _weekPages[_currentWeekIndex];
-        var weekLabel = GetWeekLabel(currentPage.Season, currentPage.Week);
-
-        <div class="d-flex justify-content-center align-items-center gap-3 mb-3">
-            <button class="btn btn-secondary" type="button" @onclick="NextWeek" disabled="@(_currentWeekIndex == 0)">
-                <span>&lt;</span>
-            </button>
-
-            <div class="text-center matchup-week-indicator" @key="GetWeekKey(currentPage)">
-                <div class="fw-bold">Season @currentPage.Season</div>
-                <div>@weekLabel</div>
-            </div>
-
-            <button class="btn btn-secondary" type="button" @onclick="PreviousWeek" disabled="@(_currentWeekIndex == _weekPages.Count - 1)">
-                <span>&gt;</span>
-            </button>
-        </div>
 
         @foreach (var matchupPartition in currentPage.Matchups
             .GroupBy(m => m.MatchupId)
@@ -300,7 +304,7 @@ else
                         </tbody>
                     </table>
                 </div>
-                <p class="head-to-head-note">Playoff records include consolation games.</p>
+                <p class="head-to-head-note">Playoff records include Toilet Bowl games.</p>
                 @if (headToHead.UnknownPlayoffCount > 0)
                 {
                     <p class="head-to-head-note">Playoff records are incomplete: playoff settings or week are missing for @headToHead.UnknownPlayoffCount meeting(s).</p>
@@ -826,7 +830,7 @@ else
 
     private static string FormatBiggestWin(HeadToHeadGame? game) => game is null
         ? "N/A"
-        : $"+{game.Team.Points - game.Opponent.Points:0.00} ({game.Team.Points:0.00}-{game.Opponent.Points:0.00}, {game.Team.Season} W{game.Team.Week})";
+        : $"+{game.Team.Points - game.Opponent.Points:0.00} ({game.Team.Season} W{game.Team.Week})";
 
     private string FormatPlayerPerformance(StarterPerformance? performance)
     {

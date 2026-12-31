@@ -1,6 +1,8 @@
 @page "/history/drafts"
 @using Microsoft.Extensions.Logging
 @using Microsoft.VisualBasic
+@using System.Globalization
+@using Radzen.Blazor
 @using Shared.Models
 @using Shared.Services
 @inject ILogger<Drafts> ILogger
@@ -22,6 +24,10 @@
         <Spinner Type="SpinnerType.Dots" Class="me-3" Color="SpinnerColor.Primary" Size="SpinnerSize.Large" />
     </div>
 }
+else if (_loadError)
+{
+    <p role="alert">Unable to load draft data. Please try again later.</p>
+}
 else if (_draftHistory.Count == 0)
 {
     <p role="status">No draft history found.</p>
@@ -37,6 +43,97 @@ else
             <div class="draft-season-container container text-center">   
                 <div class="draft-season">@draft.Season Season</div>
             </div>
+            @if (draft.DraftId is string draftId && _draftComparisons.TryGetValue(draftId, out var comparison))
+            {
+                var chartExpanded = _expandedDraftComparisons.Contains(draftId);
+                var chartId = $"draft-comparison-{draftId}";
+                <section class="draft-comparison" aria-label="@($"{draft.Season} rookie rankings comparison")">
+                    <h2>Rookie rankings vs. draft position</h2>
+                    @if (comparison.Points.Count == 0)
+                    {
+                        <p role="status">No drafted players matched this season's rookie rankings.</p>
+                    }
+                    else
+                    {
+                        <button type="button" class="draft-comparison-toggle"
+                                aria-expanded="@(chartExpanded ? "true" : "false")"
+                                aria-controls="@chartId"
+                                @onclick="() => ToggleDraftComparison(draftId)">
+                            @(chartExpanded ? "Hide comparison" : "Show comparison")
+                        </button>
+                        <div id="@chartId" hidden="@(!chartExpanded)">
+                            @if (chartExpanded)
+                            {
+                                <p>Each point is a drafted player. The trend line shows where draft position equals rookie ranking. Above the trend line indicates players drafted higher than their rookie ranking (REACH). Below the trend line indicates players drafted lower than their rookie ranking (STEAL).</p>
+                                <p class="draft-chart-scroll-hint">Scroll horizontally to see the full graph.</p>
+                                <div class="draft-chart-scroll" tabindex="0" role="region" aria-label="Draft comparison graph; scroll horizontally to see the full graph">
+                                    <RadzenChart class="draft-comparison-chart" Style="width: 100%; height: 360px;">
+                                        <RadzenChartTooltipOptions Visible="true" Shared="false" />
+                                        @foreach (var positionGroup in comparison.Points.GroupBy(point => point.Position)
+                                            .OrderBy(group => GetPositionOrder(group.Key)).ThenBy(group => group.Key, StringComparer.Ordinal))
+                                        {
+                                            <RadzenScatterSeries Data="@positionGroup"
+                                                                 CategoryProperty="DraftNumber"
+                                                                 ValueProperty="RankingNumber"
+                                                                 Title="@positionGroup.Key"
+                                                                 RenderingOrder="1"
+                                                                 Fill="@GetPositionColor(positionGroup.Key)"
+                                                                 Stroke="@GetPositionColor(positionGroup.Key)">
+                                                <TooltipTemplate Context="point">
+                                                    <strong>@point.PlayerName (@point.Position)</strong><br />
+                                                    <span>Rookie ranking: @point.RankingLabel</span><br />
+                                                    <span>Draft position: @point.DraftLabel</span>
+                                                </TooltipTemplate>
+                                            </RadzenScatterSeries>
+                                        }
+                                        <RadzenLineSeries Data="@comparison.ParityLine"
+                                                          CategoryProperty="DraftNumber"
+                                                          ValueProperty="RankingNumber"
+                                                          Title="Drafted at ranking"
+                                                          Stroke="#b9c7d5"
+                                                          StrokeWidth="2" />
+                                        <RadzenCategoryAxis Min="1" Max="@comparison.LastDraftPick"
+                                                            Step="@(Math.Max(1, (int)Math.Ceiling(comparison.LastDraftPick / 10d)))"
+                                                            Formatter="@FormatPickAxis" />
+                                        <RadzenValueAxis Min="1" Step="5" Formatter="@FormatPickAxis" />
+                                    </RadzenChart>
+                                </div>
+                                <p class="draft-chart-axes">Horizontal: draft position &nbsp;|&nbsp; Vertical: rookie ranking</p>
+                                <details class="draft-comparison-details">
+                                    <summary>View player comparisons <span>(@comparison.Points.Count)</span></summary>
+                                    <div class="draft-comparison-table-wrap">
+                                        <table class="draft-comparison-table">
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">Player</th>
+                                                    <th scope="col">Drafted</th>
+                                                    <th scope="col">Ranked</th>
+                                                    <th scope="col">Result</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var point in comparison.Points)
+                                                {
+                                                    var result = GetDraftComparisonResult(point);
+                                                    <tr>
+                                                        <th scope="row">
+                                                            <span class="comparison-player">@point.PlayerName</span>
+                                                            <span class="comparison-position" style="--position-color: @GetPositionColor(point.Position)">@point.Position</span>
+                                                        </th>
+                                                        <td>@point.DraftLabel</td>
+                                                        <td>@point.RankingLabel</td>
+                                                        <td><span class="comparison-result comparison-result-@result.ToLowerInvariant()">@result</span></td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </details>
+                            }
+                        </div>
+                    }
+                </section>
+            }
             <div class="draft-container container text-center common-container">
             <table class="table draft-table">
                 <thead>
@@ -104,12 +201,15 @@ else
 @code {
     private  List<DraftPickSeasonSummary> _draftHistory = [];
     private  List<DraftPicksModel> _draftPicks = [];
+    private readonly Dictionary<string, DraftComparison> _draftComparisons = [];
+    private readonly HashSet<string> _expandedDraftComparisons = [];
     [CascadingParameter(Name = "AppBrand")]
     public string? AppBrand { get; set; }
     private string Brand => string.IsNullOrWhiteSpace(AppBrand) ? "FFL" : AppBrand;
 
 
     private bool _isLoading = true;
+    private bool _loadError;
     private string? _selectedDraftId;
     private string? _selectedPickedBy;
 
@@ -127,6 +227,7 @@ else
     /// <returns></returns>
     private  async Task LoadPageAsync()
     {
+        _loadError = false;
         try
         {
             await Task.Yield();
@@ -135,7 +236,7 @@ else
         catch (Exception ex)
         {
             ILogger.LogError(ex, "ERROR: {Message}", ex.Message);
-            _isLoading = false;
+            _loadError = true;
         }
         finally
         {
@@ -172,12 +273,140 @@ else
                         entry => entry.Key) ?? new Dictionary<int, string>()
                 })
                 .ToList();
+            BuildDraftComparisons(draftData.RookieRankings);
         }
         finally
         {
             _isLoading = false;
         }
     }
+
+    private void BuildDraftComparisons(List<RookieRankingResponse> rankings)
+    {
+        _draftComparisons.Clear();
+        var rankingsByPlayer = new Dictionary<(string Season, string PlayerId), RookieRankingResponse>();
+        foreach (var group in rankings.GroupBy(ranking => (ranking.Season, ranking.SleeperId)))
+        {
+            if (group.Count() != 1)
+            {
+                ILogger.LogWarning("Multiple rookie rankings found for player {PlayerId} in season {Season}.",
+                    group.Key.SleeperId, group.Key.Season);
+                continue;
+            }
+
+            rankingsByPlayer.Add(group.Key, group.First());
+        }
+
+        var rankedSeasons = rankings.Select(ranking => ranking.Season).ToHashSet();
+        foreach (var draft in _draftHistory)
+        {
+            if (string.IsNullOrWhiteSpace(draft.DraftId) || string.IsNullOrWhiteSpace(draft.Season)
+                || !rankedSeasons.Contains(draft.Season))
+            {
+                continue;
+            }
+
+            var draftPicks = _draftPicks.Where(pick => pick.DraftId == draft.DraftId).ToList();
+            if (draftPicks.Count == 0)
+            {
+                continue;
+            }
+
+            var lastDraftPick = Math.Max(2, draftPicks.Max(pick => pick.PickNo));
+            var points = new List<DraftComparisonPoint>();
+            foreach (var pick in draftPicks)
+            {
+                if (string.IsNullOrWhiteSpace(pick.PlayerId)
+                    || !rankingsByPlayer.TryGetValue((draft.Season, pick.PlayerId), out var ranking))
+                {
+                    continue;
+                }
+
+                if (!TryGetRankingNumber(ranking.Ranking, out var rankingNumber) || pick.PickNo < 1)
+                {
+                    ILogger.LogWarning("Invalid rookie ranking or pick number for player {PlayerId} in draft {DraftId}.",
+                        pick.PlayerId, draft.DraftId);
+                    continue;
+                }
+
+                points.Add(new DraftComparisonPoint(
+                    rankingNumber,
+                    pick.PickNo,
+                    ranking.PlayerName,
+                    ranking.Position.Trim().ToUpperInvariant(),
+                    ranking.Ranking,
+                    FormatPickNumber(pick.PickNo)));
+            }
+
+            points.Sort((left, right) => left.DraftNumber.CompareTo(right.DraftNumber));
+            _draftComparisons[draft.DraftId] = new DraftComparison(points, GetParityLine(lastDraftPick), lastDraftPick);
+        }
+    }
+
+    private void ToggleDraftComparison(string draftId)
+    {
+        if (!_expandedDraftComparisons.Add(draftId))
+        {
+            _expandedDraftComparisons.Remove(draftId);
+        }
+    }
+
+    private static bool TryGetRankingNumber(string ranking, out double number)
+    {
+        number = 0;
+        var parts = ranking.Split('.');
+        if (parts.Length != 2
+            || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var round)
+            || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var slot)
+            || round < 1 || slot < 1 || slot > 10)
+        {
+            return false;
+        }
+
+        number = (round - 1d) * 10 + slot;
+        return true;
+    }
+
+    private static string FormatPickAxis(object value) =>
+        FormatPickNumber(Convert.ToInt32(value, CultureInfo.InvariantCulture));
+
+    private static string FormatPickNumber(int pick) => $"{(pick - 1) / 10 + 1}.{(pick - 1) % 10 + 1:D2}";
+
+    private static string GetDraftComparisonResult(DraftComparisonPoint point) =>
+        point.DraftNumber < point.RankingNumber ? "REACH" :
+        point.DraftNumber > point.RankingNumber ? "STEAL" : "CONSENSUS";
+
+    private static int GetPositionOrder(string position) => position switch
+    {
+        "QB" => 0,
+        "RB" => 1,
+        "WR" => 2,
+        "TE" => 3,
+        _ => 4
+    };
+
+    private static string GetPositionColor(string position) => position switch
+    {
+        "QB" => "var(--QB)",
+        "RB" => "var(--RB)",
+        "WR" => "var(--WR)",
+        "TE" => "var(--TE)",
+        "K" => "var(--K)",
+        _ => "#a4b1bf"
+    };
+
+    private static List<DraftLinePoint> GetParityLine(int lastDraftPick) =>
+    [
+        new(1, 1),
+        new(lastDraftPick, lastDraftPick)
+    ];
+
+    public sealed record DraftComparisonPoint(
+        double RankingNumber, double DraftNumber, string PlayerName, string Position, string RankingLabel, string DraftLabel);
+
+    public sealed record DraftLinePoint(double RankingNumber, double DraftNumber);
+
+    private sealed record DraftComparison(List<DraftComparisonPoint> Points, List<DraftLinePoint> ParityLine, int LastDraftPick);
 
 
 

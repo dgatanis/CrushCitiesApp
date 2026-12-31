@@ -13,8 +13,10 @@ namespace SleeperFunctions.Functions;
 
 public sealed class RostersDataFunctions(
     IConfiguration configuration,
-    ILogger<RostersDataFunctions> logger)
+    ILogger<RostersDataFunctions> logger,
+    ICacheService cache)
 {
+    private readonly ICacheService _cache = cache;
     private readonly IConfiguration _configuration = configuration;
     private readonly ILogger<RostersDataFunctions> _logger = logger;
 
@@ -32,6 +34,24 @@ public sealed class RostersDataFunctions(
 
         try
         {
+            var rosters = await _cache.GetOrSetAsync(
+                "rosters",
+                token => LoadRostersAsync(connectionString, token),
+                cancellationToken);
+
+            return new OkObjectResult(rosters);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to retrieve rosters from the database.");
+            throw;
+        }
+    }
+
+    private static async Task<List<RostersModel>> LoadRostersAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
             var leagueId = await CurrentLeagueResolver.GetCurrentLeagueIdAsync(connectionString, cancellationToken);
 
             await using var connection = new SqlConnection(connectionString);
@@ -58,13 +78,7 @@ public sealed class RostersDataFunctions(
                 });
             }
 
-            return new OkObjectResult(rosters);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "Failed to retrieve rosters from the database.");
-            throw;
-        }
+            return rosters;
     }
 
     private static T? DeserializeJson<T>(SqlDataReader reader, int ordinal)

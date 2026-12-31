@@ -12,8 +12,10 @@ namespace SleeperFunctions.Functions;
 
 public sealed class UsersDataFunctions(
     IConfiguration configuration,
-    ILogger<UsersDataFunctions> logger)
+    ILogger<UsersDataFunctions> logger,
+    ICacheService cache)
 {
+    private readonly ICacheService _cache = cache;
     private readonly IConfiguration _configuration = configuration;
     private readonly ILogger<UsersDataFunctions> _logger = logger;
 
@@ -31,6 +33,24 @@ public sealed class UsersDataFunctions(
 
         try
         {
+            var users = await _cache.GetOrSetAsync(
+                "users",
+                token => LoadUsersAsync(connectionString, token),
+                cancellationToken);
+
+            return new OkObjectResult(users);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to retrieve users from the database.");
+            throw;
+        }
+    }
+
+    private static async Task<List<UsersModel>> LoadUsersAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
             var leagueId = await CurrentLeagueResolver.GetCurrentLeagueIdAsync(connectionString, cancellationToken);
 
             await using var connection = new SqlConnection(connectionString);
@@ -56,13 +76,7 @@ public sealed class UsersDataFunctions(
                 });
             }
 
-            return new OkObjectResult(users);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "Failed to retrieve users from the database.");
-            throw;
-        }
+            return users;
     }
 
     private static T? DeserializeJson<T>(SqlDataReader reader, int ordinal)

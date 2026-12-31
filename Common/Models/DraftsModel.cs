@@ -139,7 +139,18 @@ public sealed class DraftsDatabaseResultModel
 
     [JsonPropertyName("draftPicks")]
     public List<DraftPicksModel> DraftPicks { get; set; } = [];
+
+    [JsonPropertyName("rookieRankings")]
+    public List<RookieRankingResponse> RookieRankings { get; set; } = [];
 }
+
+/// <summary>A player's rookie ranking for a draft season.</summary>
+public sealed record RookieRankingResponse(
+    string Season,
+    string SleeperId,
+    string PlayerName,
+    string Position,
+    string Ranking);
 
 /// <summary>
 /// Stores details about each draft season for easier looping in html

@@ -12,8 +12,10 @@ namespace SleeperFunctions.Functions;
 
 public sealed class LeaguesDataFunctions(
     IConfiguration configuration,
-    ILogger<LeaguesDataFunctions> logger)
+    ILogger<LeaguesDataFunctions> logger,
+    ICacheService cache)
 {
+    private readonly ICacheService _cache = cache;
     private readonly IConfiguration _configuration = configuration;
     private readonly ILogger<LeaguesDataFunctions> _logger = logger;
 
@@ -31,6 +33,24 @@ public sealed class LeaguesDataFunctions(
 
         try
         {
+            var leagues = await _cache.GetOrSetAsync(
+                "leagues",
+                token => LoadLeaguesAsync(connectionString, token),
+                cancellationToken);
+
+            return new OkObjectResult(leagues);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to retrieve leagues from the database.");
+            throw;
+        }
+    }
+
+    private static async Task<List<LeagueModel>> LoadLeaguesAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
             await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
@@ -48,13 +68,7 @@ public sealed class LeaguesDataFunctions(
                 },
                 cancellationToken);
 
-            return new OkObjectResult(leagues);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "Failed to retrieve leagues from the database.");
-            throw;
-        }
+            return leagues;
     }
 
     [Function("GetNFLStateFromDatabaseAsync")]
@@ -71,6 +85,24 @@ public sealed class LeaguesDataFunctions(
 
         try
         {
+            var state = await _cache.GetOrSetAsync(
+                "nfl-state",
+                token => LoadNFLStateAsync(connectionString, token),
+                cancellationToken);
+
+            return new OkObjectResult(state);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to retrieve NFL state from the database.");
+            throw;
+        }
+    }
+
+    private static async Task<NFLStateModel?> LoadNFLStateAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
             await using var connection = new SqlConnection(connectionString);
             await SqlConnectionRetry.OpenAsync(connection, cancellationToken);
 
@@ -78,7 +110,7 @@ public sealed class LeaguesDataFunctions(
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             if (!await reader.ReadAsync(cancellationToken))
             {
-                return new OkObjectResult(null);
+                return null;
             }
 
             var state = new NFLStateModel
@@ -95,13 +127,7 @@ public sealed class LeaguesDataFunctions(
                 SeasonHasScores = reader.GetBoolean(9)
             };
 
-            return new OkObjectResult(state);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "Failed to retrieve NFL state from the database.");
-            throw;
-        }
+            return state;
     }
 
     private static async Task<List<T>> ReadRowsAsync<T>(
