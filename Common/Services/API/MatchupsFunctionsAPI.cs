@@ -12,4 +12,10 @@ public sealed class MatchupsFunctionsAPI(HttpClient http) : IMatchupsFunctionsAP
         return await _http.GetFromJsonAsync<List<MatchupModel>>("matchups", cancellationToken)
             ?? throw new InvalidOperationException("The matchups response from Azure Functions was empty.");
     }
+
+    public async Task<List<MatchupModel>> GetAllMatchupsAsync(CancellationToken cancellationToken = default)
+    {
+        return await _http.GetFromJsonAsync<List<MatchupModel>>("matchups?includeAll=true", cancellationToken)
+            ?? throw new InvalidOperationException("The matchups response from Azure Functions was empty.");
+    }
 }

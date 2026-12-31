@@ -75,7 +75,8 @@
     font-size: .85rem;
 }
 
-.trade-date-filter .form-control {
+.trade-date-filter .form-control,
+.trade-player-filter .form-control {
     width: 9.5rem;
     min-height: 2.4rem;
     border: 1px solid #263241;
@@ -85,7 +86,16 @@
     color-scheme: dark;
 }
 
-.trade-date-filter .form-control:focus {
+.trade-player-filter .form-control {
+    width: 12rem;
+}
+
+.trade-player-filter .form-control::placeholder {
+    color: #8190a0;
+}
+
+.trade-date-filter .form-control:focus,
+.trade-player-filter .form-control:focus {
     border-color: #687f9b;
     box-shadow: 0 0 0 .15rem rgb(104 127 155 / 25%);
 }
@@ -380,6 +390,11 @@ img.player-team-logo {
 
     .trade-toolbar .btn-secondary {
         text-align: left;
+    }
+
+    .trade-player-filter,
+    .trade-player-filter .form-control {
+        width: 100%;
     }
 
     .trade-date-filter {
